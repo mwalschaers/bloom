@@ -92,11 +92,15 @@ export function solve(t, base = zeroIons()) {
   const wantHCO3 = KH / (CACO3 / 2), haveHCO3 = (base.HCO3 || 0) / MM.HCO3;
   const salts = [];
   const add = (salt, mmol) => { if (mmol > 1e-9) salts.push({ salt, mgL: mmol * SALTS[salt].mm }); };
-  if (haveCa > wantCa + 1e-9) warnings.push('Your base water already has more calcium than the target.');
-  if (haveMg > wantMg + 1e-9) warnings.push('Your base water already has more magnesium than the target.');
+  // GH comes first: calcium or magnesium already in the base water counts toward it, so the share may shift
+  let ca = wantCa, mg = wantMg;
+  if (haveCa > ca) { ca = haveCa; mg = Math.max(haveMg, hard - ca); }
+  if (haveMg > mg) { mg = haveMg; ca = Math.max(haveCa, hard - mg); }
+  if (haveCa + haveMg > hard + 1e-9) warnings.push('Your base water is already harder than the target. Dilute it with more distilled water.');
+  else if (ca + mg > 0 && Math.abs(ca / (ca + mg) - share) > 0.005) warnings.push(`The base water brings its own calcium and magnesium, so the calcium share of the GH comes out at ${Math.round((100 * ca) / (ca + mg))} % instead of ${Math.round(100 * share)} %. The GH is on target.`);
   if (haveHCO3 > wantHCO3 + 1e-9) warnings.push('Your base water already has more alkalinity than the target. Dilute it with more distilled water.');
-  add(t.mgSalt || 'epsom', wantMg - haveMg);
-  add(t.caSalt || 'cacl2', wantCa - haveCa);
+  add(t.mgSalt || 'epsom', mg - haveMg);
+  add(t.caSalt || 'cacl2', ca - haveCa);
   add(t.bufferSalt || 'nahco3', wantHCO3 - haveHCO3);
   return { salts, warnings };
 }

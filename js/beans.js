@@ -4,6 +4,7 @@ import { esc, num, field, input, select, textarea, topbar, readout, empty, toast
 import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall, recipeName } from './model.js';
 import { fingerprintBlock, profileBlock } from './analysis.js';
 import { notFound } from './brew.js';
+import { datalists } from './catalog.js';
 
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
@@ -74,6 +75,9 @@ export function edit(el, id) {
     ${field('Roaster’s tasting notes', input('roasterNotes', d.roasterNotes, { placeholder: 'What the bag says' }))}
     ${field('Notes', textarea('notes', d.notes, 'Price, where you bought it, anything else'))}
   </form>`;
+  // suggestions while typing: your own entries first, then the built-in lists
+  el.querySelector('form').insertAdjacentHTML('beforeend', datalists(db.beans));
+  [['roaster', 'dl-roasters'], ['origin', 'dl-countries'], ['variety', 'dl-varieties']].forEach(([k, id]) => el.querySelector(`[data-bind=${k}]`)?.setAttribute('list', id));
   bindDraft(el, d);
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-act]')?.dataset.act !== 'save') return;
