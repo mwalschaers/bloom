@@ -1,5 +1,5 @@
 // Offline cache for Bloom. Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'bloom-1.0.0';
+const VERSION = 'bloom-1.1.0';
 const FONTS = 'bloom-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
@@ -8,7 +8,7 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (e) => {

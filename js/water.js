@@ -11,6 +11,15 @@ const uShort = () => UNITS[unit()].short;
 const saltOpts = (role) => Object.entries(SALTS).filter(([, s]) => !role || s.role === role).map(([k, s]) => [k, `${s.label} (${s.formula})`]);
 const grams = (g) => (g < 1 ? g.toFixed(3) : g < 10 ? g.toFixed(2) : g.toFixed(1));
 
+// Dropper: one drop's weight comes from weighing several drops (Water page), or from a concentrate's own setting.
+// Brewing-water concentrates are dilute, so 1 mL weighs about 1 g: drops = mL / drop weight in g.
+const MAX_DROPS = 300;
+const dropDefault = () => { const st = db.settings; return st.dropCount > 0 && st.dropMass > 0 ? st.dropMass / st.dropCount : null; };
+const dropW = (c) => (c?.dropWeight > 0 ? c.dropWeight : dropDefault());
+const dropsToMl = (c, n) => { const w = dropW(c); return w ? n * w : 0; };
+const mlToDrops = (c, ml) => { const w = dropW(c); return w ? ml / w : null; };
+const dropsTxt = (n) => (n === 1 ? '1 drop' : `${n} drops`);
+
 function newWater() {
   return {
     name: '', volume: 1, mode: 'target', notes: '',
@@ -24,7 +33,12 @@ function newWater() {
 export function effective(w) {
   const v = w.volume > 0 ? w.volume : 1;
   const salts = (w.salts || []).map((s) => {
-    if (s.conc) { const c = get('concentrates', s.conc); return c ? { salt: c.salt, mgL: (concMgPerMl(c) * (s.ml || 0)) / v } : null; }
+    if (s.conc) {
+      const c = get('concentrates', s.conc);
+      if (!c) return null;
+      const ml = s.unit === 'drops' ? dropsToMl(c, s.drops || 0) : (s.ml || 0);
+      return { salt: c.salt, mgL: (concMgPerMl(c) * ml) / v };
+    }
     return s;
   }).filter(Boolean);
   const base = clone(w.base || { kind: 'distilled' });
@@ -60,12 +74,30 @@ export function list(el) {
     <h2>Map</h2>
     ${gkMap(comps.map(({ w, c }, i) => ({ x: toUnit(c.kh, unit()), y: toUnit(c.gh, unit()), cls: 's1', label: comps.length <= 4 ? w.name || 'Water' : '', tip: `${w.name || 'Water'}: GH ${u(c.gh)}, KH ${u(c.kh)} ${uShort()}` })))}
     <h2>Concentrates</h2>
-    <p class="hint">Stock solutions you dose with a pipette or syringe. The app converts grams to millilitres for you.</p>
-    <ul class="rows compact">${db.concentrates.map((c) => { const p = concPerMlPerL(c); return `<li><a class="row" href="#/water/conc/${c.id}"><div class="row-main"><span class="row-title">${esc(c.name)}</span><span class="row-sub">${esc(SALTS[c.salt]?.label || c.salt)}, ${trim0(c.grams, 3)} g in ${num(c.volumeMl)} mL. 1 mL per litre adds ${p.gh > 0 ? `GH ${trim0(toUnit(p.gh, unit()), 2)}` : `KH ${trim0(toUnit(p.kh, unit()), 2)}`} ${uShort()}</span></div></a></li>`; }).join('')}</ul>
+    <p class="hint">Stock solutions you dose with a syringe or a dropper. The app converts grams to millilitres, or to drops once your dropper is set below.</p>
+    <div data-live="concs"></div>
     <div class="actions-row"><a class="btn" href="#/water/conc/new">New concentrate</a></div>
+    <h2>Dropper</h2>
+    <p class="hint">Put a few drops of a concentrate on your scale, then enter how many drops and what they weigh. Water recipes then also give doses in drops. The app takes 1 mL of concentrate to weigh 1 g, which is right within a few percent.</p>
+    <div class="grid2">${field('Drops weighed', input('dropCount', db.settings.dropCount ?? 20, { type: 'number' }))}${field('Their total weight', input('dropMass', db.settings.dropMass, { type: 'number', unit: 'g' }))}</div>
+    <p class="ey" data-live="drop"></p>
   </div>`;
-  const st = { unit: unit() };
-  bindDraft(el, st, () => { setSetting('unit', st.unit || unit()); hooks.rerender(); });
+  const concRows = () => {
+    const w0 = dropDefault();
+    el.querySelector('[data-live=drop]').innerHTML = w0 ? `One drop weighs <b>${trim0(w0 * 1000, 1)} mg</b>.` : 'Enter both numbers to dose in drops.';
+    el.querySelector('[data-live=concs]').innerHTML = `<ul class="rows compact">${db.concentrates.map((c) => {
+      const p = concPerMlPerL(c), w = dropW(c);
+      const per = (f) => (p.gh > 0 ? `GH ${trim0(toUnit(p.gh * f, unit()), 2)}` : `KH ${trim0(toUnit(p.kh * f, unit()), 2)}`);
+      return `<li><a class="row" href="#/water/conc/${c.id}"><div class="row-main"><span class="row-title">${esc(c.name)}</span><span class="row-sub">${esc(SALTS[c.salt]?.label || c.salt)}, ${trim0(c.grams, 3)} g in ${num(c.volumeMl)} mL. In 1 L, 1 mL adds ${per(1)}${w ? ` and 1 drop adds ${per(w)}` : ''} ${uShort()}</span></div></a></li>`;
+    }).join('')}</ul>`;
+  };
+  concRows();
+  const st = { unit: unit(), dropCount: db.settings.dropCount ?? 20, dropMass: db.settings.dropMass ?? null };
+  bindDraft(el, st, (path) => {
+    if (path === 'unit') { setSetting('unit', st.unit || unit()); hooks.rerender(); return; }
+    db.settings.dropCount = st.dropCount; setSetting('dropMass', st.dropMass);
+    concRows();
+  });
 }
 
 export function edit(el, id) {
@@ -124,9 +156,9 @@ export function edit(el, id) {
       const v = d.volume > 0 ? d.volume : 1;
       const srcOpts = [...Object.entries(SALTS).map(([k, s]) => [`salt:${k}`, `${s.label} (${s.formula})`]), ...db.concentrates.map((c) => [`conc:${c.id}`, `${c.name} (concentrate)`])];
       box.innerHTML = `<p class="hint">Amounts are for the whole batch of ${trim0(v, 2)} L.</p>
-        <div class="salt-rows">${(d.salts || []).map((s, i) => `<div class="salt-row">
+        <div class="salt-rows">${(d.salts || []).map((s, i) => `<div class="salt-row" ${s.conc ? 'style="grid-template-columns: 1fr 70px 84px 36px"' : ''}>
           <select data-act-sel="src" data-i="${i}" aria-label="Mineral ${i + 1}">${srcOpts.map(([k, l]) => `<option value="${esc(k)}" ${(s.conc ? `conc:${s.conc}` : `salt:${s.salt}`) === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          ${s.conc ? `<span class="with-unit"><input type="text" inputmode="decimal" data-amt="${i}" value="${esc(trim0(s.ml ?? 0, 2))}" aria-label="Millilitres"><span class="unit">mL</span></span>`
+          ${s.conc ? `<input type="text" inputmode="decimal" data-amt="${i}" value="${esc(s.unit === 'drops' ? String(s.drops ?? 0) : trim0(s.ml ?? 0, 2))}" aria-label="${s.unit === 'drops' ? 'Drops' : 'Millilitres'}"><select data-act-sel="unit" data-i="${i}" aria-label="Unit"><option value="ml" ${s.unit !== 'drops' ? 'selected' : ''}>mL</option><option value="drops" ${s.unit === 'drops' ? 'selected' : ''}>drops</option></select>`
             : `<span class="with-unit"><input type="text" inputmode="decimal" data-amt="${i}" value="${esc(trim0(((s.mgL || 0) * v) / 1000, 3))}" aria-label="Grams"><span class="unit">g</span></span>`}
           <button type="button" class="icon-btn" data-act="del-salt" data-i="${i}" aria-label="Remove"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`).join('')}</div>
         <div class="actions-row"><button type="button" class="btn" data-act="add-salt">Add a mineral</button></div>`;
@@ -139,10 +171,29 @@ export function edit(el, id) {
     const box = el.querySelector('[data-live=result]');
     const lines = c.salts.map((s) => {
       const g = (s.mgL * v) / 1000;
-      const conc = db.concentrates.find((k) => k.salt === s.salt);
-      const ml = conc ? (s.mgL * v) / concMgPerMl(conc) : null;
-      return `<li><b>${grams(g)} g</b> <span>${esc(SALTS[s.salt].label)}</span>${conc ? `<em>or ${trim0(ml, 1)} mL of ${esc(conc.name)}</em>` : ''}</li>`;
+      const alts = db.concentrates.filter((k) => k.salt === s.salt).map((k) => {
+        const ml = (s.mgL * v) / concMgPerMl(k);
+        const dr = mlToDrops(k, ml);
+        if (dr != null && dr < 0.5) return `<em>${esc(k.name)} is too strong for this: less than 1 drop</em>`;
+        if (dr != null && dr <= MAX_DROPS) return `<em>or <strong>${dropsTxt(Math.round(dr))}</strong> of ${esc(k.name)} (${trim0(ml, 2)} mL)</em>`;
+        return `<em>or ${trim0(ml, 1)} mL of ${esc(k.name)}</em>`;
+      });
+      return `<li><b>${grams(g)} g</b> <span>${esc(SALTS[s.salt].label)}</span>${alts.join('')}</li>`;
     });
+    // What you actually get when each mineral that can be dropped is rounded to whole drops
+    let whole = null;
+    if (d.mode === 'target') {
+      let used = false;
+      const salts = c.salts.map((s) => {
+        const pick = db.concentrates.find((k) => { const dr = mlToDrops(k, (s.mgL * v) / concMgPerMl(k)); return k.salt === s.salt && dr != null && dr >= 0.5 && dr <= MAX_DROPS; });
+        if (!pick) return s;
+        used = true;
+        const n = Math.round(mlToDrops(pick, (s.mgL * v) / concMgPerMl(pick)));
+        return { salt: s.salt, mgL: (concMgPerMl(pick) * dropsToMl(pick, n)) / v };
+      });
+      if (used) whole = compose({ mode: 'salts', base: effective(d).base, salts });
+    }
+    const dropsNoWeight = d.mode === 'salts' && (d.salts || []).some((s) => s.conc && s.unit === 'drops' && !dropW(get('concentrates', s.conc)));
     const baseL = d.base.kind !== 'distilled' ? (v * (d.base.fraction ?? 100)) / 100 : 0;
     const usesConc = d.mode === 'salts' && (d.salts || []).some((s) => s.conc);
     const ionRows = IONS.map((i) => [ION_LABEL[i], `${trim0(c.ions[i], 1)} mg/L`, c.base[i] > 0.05 ? `${trim0(c.base[i], 1)} from base` : '']);
@@ -152,7 +203,9 @@ export function edit(el, id) {
       ${d.mode === 'target' || !usesConc ? `<ol class="steps">
         <li>${baseL ? `Start with <b>${trim0(baseL, 2)} L</b> of your base water and top up to ${trim0(v, 2)} L with distilled water.` : `Start with <b>${trim0(v, 2)} L</b> of distilled water.`}</li>
         ${lines.length ? `<li>Dissolve<ul class="dose">${lines.join('')}</ul></li>` : ''}
-      </ol>` : `<p class="hint">Mix the amounts above into ${baseL ? `${trim0(baseL, 2)} L of base water topped up` : 'distilled water'} to ${trim0(v, 2)} L.</p>`}
+      </ol>
+      ${whole ? `<p class="hint">Rounded to whole drops, the water comes out at GH ${u(whole.gh)} and KH ${u(whole.kh)} ${uShort()}.</p>` : ''}` : `<p class="hint">Mix the amounts above into ${baseL ? `${trim0(baseL, 2)} L of base water topped up` : 'distilled water'} to ${trim0(v, 2)} L.</p>`}
+      ${dropsNoWeight ? '<p class="warn">Set your drop weight under Dropper on the Water page so drops can be counted.</p>' : ''}
       ${c.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${readout([[u(c.gh), `GH ${uShort()}`], [u(c.kh), `KH ${uShort()}`], [num(c.sum), 'mg/L minerals'], caPct != null ? [`${Math.round(caPct)}%`, 'of GH is calcium'] : null])}
       ${gkMap([{ x: toUnit(c.kh, unit()), y: toUnit(c.gh, unit()), cls: 's1', label: d.name || 'This water', tip: `GH ${u(c.gh)}, KH ${u(c.kh)} ${uShort()}` }])}
@@ -187,13 +240,29 @@ export function edit(el, id) {
     const i = e.target.dataset.amt;
     if (i == null) return;
     const s = d.salts[+i]; const val = parseFloat(String(e.target.value).replace(',', '.')) || 0;
-    if (s.conc) s.ml = val; else s.mgL = (val * 1000) / (d.volume > 0 ? d.volume : 1);
+    if (s.conc && s.unit === 'drops') s.drops = val; else if (s.conc) s.ml = val; else s.mgL = (val * 1000) / (d.volume > 0 ? d.volume : 1);
     renderResult();
   });
   el.addEventListener('change', (e) => {
-    if (e.target.dataset.actSel !== 'src') return;
-    const i = +e.target.dataset.i; const [kind, key] = e.target.value.split(':');
-    d.salts[i] = kind === 'conc' ? { conc: key, ml: 10 } : { salt: key, mgL: d.salts[i].mgL || 50 };
+    const sel = e.target.dataset.actSel;
+    if (sel !== 'src' && sel !== 'unit') return;
+    const i = +e.target.dataset.i;
+    if (sel === 'src') {
+      const [kind, key] = e.target.value.split(':');
+      // keep the same amount of mineral when switching between a salt and a concentrate of it
+      const prev = effective({ ...d, salts: [d.salts[i]] }).salts[0];
+      if (kind === 'conc') {
+        const c = get('concentrates', key);
+        const ml = prev && prev.salt === c.salt ? (prev.mgL * (d.volume > 0 ? d.volume : 1)) / concMgPerMl(c) : null;
+        d.salts[i] = dropW(c) ? { conc: key, unit: 'drops', drops: ml != null ? Math.round(mlToDrops(c, ml)) : 10 } : { conc: key, ml: ml != null ? +ml.toFixed(2) : 10 };
+      } else {
+        d.salts[i] = { salt: key, mgL: prev && prev.salt === key ? prev.mgL : prev?.mgL || 50 };
+      }
+    } else {
+      const s = d.salts[i], c = get('concentrates', s.conc);
+      if (e.target.value === 'drops') { s.drops = dropW(c) ? Math.round(mlToDrops(c, s.ml || 0)) : 0; s.unit = 'drops'; delete s.ml; }
+      else { s.ml = +dropsToMl(c, s.drops || 0).toFixed(2); delete s.unit; delete s.drops; }
+    }
     renderMode(); renderResult();
   });
   el.addEventListener('click', (e) => {
@@ -219,6 +288,7 @@ export function editConc(el, id) {
     ${field('Name', input('name', d.name, { placeholder: 'e.g. Magnesium stock' }))}
     ${field('Salt', select('salt', d.salt, saltOpts()))}
     <div class="grid2">${field('Amount of salt', input('grams', d.grams, { type: 'number', unit: 'g' }))}${field('Made up to', input('volumeMl', d.volumeMl, { type: 'number', unit: 'mL' }))}</div>
+    ${field('Drop weight for this bottle', input('dropWeight', d.dropWeight, { type: 'number', unit: 'g', placeholder: dropDefault() ? trim0(dropDefault(), 4) : '' }), 'Leave empty to use the dropper weight from the Water page. Fill it in if this bottle has a different dropper.')}
     <div data-live="out"></div>
     ${orig ? '<div class="actions-row end"><button type="button" class="btn danger" data-act="delete">Delete concentrate</button></div>' : ''}
   </form>`;
@@ -227,8 +297,9 @@ export function editConc(el, id) {
     const p = ok ? concPerMlPerL(d) : null;
     const sol = SALTS[d.salt]?.solubility;
     const gL = ok ? (d.grams * 1000) / d.volumeMl : 0;
-    el.querySelector('[data-live=out]').innerHTML = ok ? `${readout([[trim0(concMgPerMl(d), 3), 'mg per mL'], p.gh > 0 ? [trim0(toUnit(p.gh, unit()), 3), `GH ${uShort()} per mL/L`] : null, p.kh > 0 ? [trim0(toUnit(p.kh, unit()), 3), `KH ${uShort()} per mL/L`] : null])}
-      <p class="hint">Adding 1 mL of this to 1 L of water raises it by the amounts above.</p>
+    const w = dropW(d);
+    el.querySelector('[data-live=out]').innerHTML = ok ? `${readout([[trim0(concMgPerMl(d), 3), 'mg per mL'], p.gh > 0 ? [trim0(toUnit(p.gh, unit()), 3), `GH ${uShort()} per mL/L`] : null, p.kh > 0 ? [trim0(toUnit(p.kh, unit()), 3), `KH ${uShort()} per mL/L`] : null, w && p.gh > 0 ? [trim0(toUnit(p.gh * w, unit()), 3), `GH ${uShort()} per drop/L`] : null, w && p.kh > 0 ? [trim0(toUnit(p.kh * w, unit()), 3), `KH ${uShort()} per drop/L`] : null])}
+      <p class="hint">Adding 1 mL, or 1 drop, of this to 1 L of water raises it by the amounts above.</p>
       ${sol && gL > sol ? `<p class="warn">${esc(SALTS[d.salt].label)} won't fully dissolve above about ${sol} g/L. Use more water.</p>` : ''}` : '';
   };
   out();
