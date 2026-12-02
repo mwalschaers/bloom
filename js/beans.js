@@ -1,0 +1,83 @@
+// Coffees (beans): list, detail with flavour fingerprint, editor.
+import { db, get, upsert, remove } from './store.js';
+import { esc, num, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, daysBetween, today } from './ui.js';
+import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall, recipeName } from './model.js';
+import { fingerprintBlock, profileBlock } from './analysis.js';
+import { notFound } from './brew.js';
+
+const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+
+export function list(el, params = {}) {
+  const showArchived = params.archived === '1';
+  const bs = db.beans.filter((b) => !!b.archived === showArchived).sort((a, b) => (b.roastDate || b.createdAt || '').localeCompare(a.roastDate || a.createdAt || ''));
+  const nArch = db.beans.filter((b) => b.archived).length;
+  el.innerHTML = `${topbar(showArchived ? 'Finished coffees' : 'Coffees', { back: showArchived ? '#/beans' : '', actions: showArchived ? '' : `<a class="btn primary" href="#/beans/new">New coffee</a>` })}
+  ${bs.length ? `<ul class="rows">${bs.map((b) => {
+    const ts = tastingsFor('beanId', b.id);
+    const sc = avg(ts.map(tastingScore).filter((x) => x != null));
+    const days = b.roastDate ? daysBetween(b.roastDate, today()) : null;
+    return `<li><a class="row" href="#/beans/${b.id}"><div class="row-main"><span class="row-title">${esc(b.name || 'Unnamed coffee')}</span>
+      <span class="row-meta">${[b.roaster, b.origin, b.process].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</span>
+      <span class="row-sub">${[days != null ? `${days} days off roast` : '', ts.length ? `${ts.length} tasting${ts.length > 1 ? 's' : ''}` : 'Not tasted yet'].filter(Boolean).join(', ')}</span></div>
+      <div class="row-side score">${sc != null ? sc.toFixed(1) : ''}</div></a></li>`;
+  }).join('')}</ul>` : empty(showArchived ? 'Nothing finished yet.' : 'Add the coffees you’re brewing: roaster, origin, process and roast date. Tastings link back here so you can compare them.', showArchived ? '' : '<a class="btn primary" href="#/beans/new">New coffee</a>')}
+  ${!showArchived && nArch ? `<div class="pad"><a class="link" href="#/beans?archived=1">Finished coffees (${nArch})</a></div>` : ''}`;
+}
+
+export function detail(el, id) {
+  const b = get('beans', id);
+  if (!b) return notFound(el);
+  const ts = tastingsFor('beanId', b.id);
+  const scores = ts.map(tastingScore).filter((x) => x != null);
+  const best = [...ts].filter((t) => tastingScore(t) != null || tastingOverall(t)).sort((x, y) => (tastingScore(y) ?? tastingOverall(y) * 11) - (tastingScore(x) ?? tastingOverall(x) * 11))[0];
+  const days = b.roastDate ? daysBetween(b.roastDate, today()) : null;
+  const recipes = db.recipes.filter((r) => r.beanId === b.id);
+  el.innerHTML = `${topbar(b.name || 'Coffee', { back: '#/beans', actions: `<a class="btn" href="#/beans/${b.id}/edit">Edit</a>` })}
+  <div class="pad">
+    ${b.roaster ? `<p class="lede">${esc(b.roaster)}</p>` : ''}
+    ${readout([[ts.length, ts.length === 1 ? 'tasting' : 'tastings'], scores.length ? [avg(scores).toFixed(1), 'average score'] : null, days != null ? [days, 'days off roast'] : null])}
+    <div class="actions-row"><a class="btn primary big" href="#/taste/new?bean=${b.id}">Log a tasting</a><a class="btn big" href="#/brew/new?bean=${b.id}">New recipe</a></div>
+    <dl class="facts">
+      ${fact('Origin', [b.origin, b.region].filter(Boolean).join(', '))}
+      ${fact('Producer', b.producer)}${fact('Variety', b.variety)}${fact('Process', b.process)}
+      ${fact('Altitude', b.altitude ? `${b.altitude} m` : '')}${fact('Roast', b.roastLevel)}
+      ${fact('Roasted', b.roastDate ? fmtDate(b.roastDate) : '')}
+      ${fact('Roaster’s notes', b.roasterNotes)}
+    </dl>
+    ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
+    ${best ? `<p class="callout">Best cup so far: <a href="#/taste/${best.id}">${esc(fmtDate(best.date))}</a>${best.recipeId ? ` with <a href="#/brew/${best.recipeId}">${esc(recipeName(best.recipeId))}</a>` : ''}.</p>` : ''}
+    ${fingerprintBlock(ts, 'bean-fp')}
+    ${ts.length && db.tastings.length > ts.length ? profileBlock(ts, db.tastings, 'bean-prof', 'This coffee', 'All your tastings') : ''}
+    ${ts.length ? `<h2>Tastings</h2><ul class="rows compact">${ts.map((t) => `<li><a class="row" href="#/taste/${t.id}"><div class="row-main"><span class="row-title">${esc(fmtDate(t.date))}</span><span class="row-sub">${esc(recipeName(t.recipeId) || '')}</span></div><div class="row-side score">${tastingScore(t) ?? (tastingOverall(t) ? `${tastingOverall(t)}/9` : '')}</div></a></li>`).join('')}</ul>` : ''}
+    ${recipes.length ? `<h2>Recipes for this coffee</h2><ul class="rows compact">${recipes.map((r) => `<li><a class="row" href="#/brew/${r.id}"><div class="row-main"><span class="row-title">${esc(r.name || r.method)}</span></div></a></li>`).join('')}</ul>` : ''}
+    <div class="actions-row end"><button type="button" class="btn" data-act="archive">${b.archived ? 'Move back to current coffees' : 'Mark as finished'}</button><button type="button" class="btn danger" data-act="delete">Delete</button></div>
+  </div>`;
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (a === 'archive') { b.archived = !b.archived; upsert('beans', b); toast(b.archived ? 'Moved to finished coffees' : 'Back in current coffees'); go('#/beans'); }
+    if (a === 'delete' && confirm(`Delete "${beanLabel(b)}"? Its tastings stay, without the link to this coffee.`)) { remove('beans', b.id); go('#/beans'); }
+  });
+}
+const fact = (k, v) => (v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '');
+
+export function edit(el, id) {
+  const orig = id ? get('beans', id) : null;
+  if (id && !orig) return notFound(el);
+  const d = orig ? clone(orig) : { roaster: '', name: '', origin: '', region: '', producer: '', variety: '', process: '', altitude: null, roastLevel: '', roastDate: '', roasterNotes: '', notes: '' };
+  el.innerHTML = `${topbar(orig ? 'Edit coffee' : 'New coffee', { back: orig ? `#/beans/${orig.id}` : '#/beans', actions: '<button type="button" class="btn primary" data-act="save">Save</button>' })}
+  <form class="pad form" onsubmit="return false">
+    <div class="grid2">${field('Roaster', input('roaster', d.roaster, { placeholder: 'e.g. Coutume' }))}${field('Coffee', input('name', d.name, { placeholder: 'e.g. Kiamabara AA' }))}</div>
+    <div class="grid2">${field('Country', input('origin', d.origin, { placeholder: 'e.g. Kenya' }))}${field('Region', input('region', d.region, { placeholder: 'e.g. Nyeri' }))}</div>
+    <div class="grid2">${field('Producer or station', input('producer', d.producer))}${field('Variety', input('variety', d.variety, { placeholder: 'e.g. SL28, SL34' }))}</div>
+    <div class="grid2">${field('Process', select('process', d.process, [['', '–'], ...PROCESSES.map((p) => [p, p])]))}${field('Altitude', input('altitude', d.altitude, { type: 'number', unit: 'm' }))}</div>
+    <div class="grid2">${field('Roast', select('roastLevel', d.roastLevel, [['', '–'], ...ROASTS.map((p) => [p, p])]))}${field('Roast date', input('roastDate', d.roastDate, { type: 'date' }))}</div>
+    ${field('Roaster’s tasting notes', input('roasterNotes', d.roasterNotes, { placeholder: 'What the bag says' }))}
+    ${field('Notes', textarea('notes', d.notes, 'Price, where you bought it, anything else'))}
+  </form>`;
+  bindDraft(el, d);
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-act]')?.dataset.act !== 'save') return;
+    if (!d.name && !d.roaster) return toast('Give the coffee a name or a roaster');
+    const s = upsert('beans', d); toast('Coffee saved'); go(`#/beans/${s.id}`);
+  });
+}
