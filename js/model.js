@@ -6,7 +6,7 @@ import { daysBetween } from './ui.js';
 
 export const METHODS = ['V60', 'Kalita Wave', 'Origami', 'Orea', 'Chemex', 'April', 'Hario Switch', 'Clever', 'AeroPress', 'French press', 'Espresso', 'Moka pot', 'Cold brew', 'Other'];
 export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Carbonic maceration', 'Wet-hulled', 'Co-fermented', 'Experimental', 'Other'];
-export const ROASTS = ['Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
+export const ROASTS = ['Ultra-light', 'Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
 
 export const recipeWater = (r) => (r?.dose > 0 && r?.ratio > 0 ? r.dose * r.ratio : null);
 
