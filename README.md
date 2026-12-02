@@ -1,2 +1,33 @@
-# bloom
-My coffee app
+# Bloom
+
+A small installable web app (PWA) for pour-over coffee: brew recipes with a pour timer, brew-water chemistry, and a detailed tasting log with charts.
+
+Everything runs in the browser and is stored on the phone (localStorage). There is no server and no build step; the files in this folder are the app.
+
+## Install on a phone
+
+1. Host this folder on any HTTPS static host (GitHub Pages works: Settings → Pages → deploy from the `main` branch, root folder).
+2. Open the URL in Chrome on Android and choose **Install app** from the menu. On iPhone, use Safari → Share → **Add to Home Screen**.
+
+## Updating
+
+Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Update" prompt the next time they open.
+
+## What's inside
+
+| File | What it does |
+| --- | --- |
+| `js/brew.js` | Recipes, live scaling, pour-schedule generator (even pours, 4:6), brew timer with vibration and wake lock |
+| `js/water.js`, `js/chem.js` | Water from target GH/KH (solver) or from your own salts and concentrates; base water from a label or from GH/KH (TH/TAC); units ppm CaCO₃, °f, °dH |
+| `js/taste.js`, `js/lexicon.js` | Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |
+| `js/model.js` | Suggestions for the next brew (from how the cup felt and from EY/TDS) and recipe variants |
+| `js/insights.js`, `js/charts.js` | Brewing control chart, score vs any variable with a least-squares fit, flavour fingerprints, best recipes, waters and coffees |
+| `js/store.js`, `js/settings.js` | Storage, JSON backup export/import |
+
+## Chemistry notes
+
+* GH = 100.087 · ([Ca]/40.078 + [Mg]/24.305), KH = 50.04 · [HCO₃⁻]/61.016, all in mg/L as CaCO₃.
+* The solver splits the target hardness into Ca and Mg by the chosen calcium share, subtracts what the base water already contributes, and converts the remaining millimoles into grams of the chosen salts (hydrates included).
+* Presets are the Barista Hustle "DIY water recipes redux" targets (Epsom salt + baking soda).
+
+Fonts: Barlow and Barlow Condensed from Google Fonts (SIL Open Font License), cached by the service worker for offline use. The app icons are PNGs embedded in `manifest.webmanifest`.
