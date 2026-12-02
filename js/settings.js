@@ -3,7 +3,7 @@ import { db, exportJSON, importJSON, remove, isMemoryOnly, requestPersistence } 
 import { esc, topbar, toast, hooks } from './ui.js';
 import { CAT } from './lexicon.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];

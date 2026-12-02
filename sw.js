@@ -1,5 +1,5 @@
 // Offline cache for Bloom. Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'bloom-1.2.0';
+const VERSION = 'bloom-1.2.1';
 const FONTS = 'bloom-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
