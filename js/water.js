@@ -4,6 +4,7 @@ import { esc, num, trim0, field, input, select, textarea, topbar, readout, empty
 import { SALTS, IONS, ION_LABEL, UNITS, TARGETS, compose, toUnit, fromUnit, concMgPerMl, concPerMlPerL, ionsFromHardness, MM } from './chem.js';
 import { scatter, dataTable } from './charts.js';
 import { notFound } from './brew.js';
+import { BOTTLED, bottled } from './catalog.js';
 
 const unit = () => db.settings.unit || 'ppm';
 const u = (ppm, d = null) => trim0(toUnit(ppm, unit()), d ?? (unit() === 'ppm' ? 0 : 1));
@@ -19,6 +20,13 @@ const dropW = (c) => (c?.dropWeight > 0 ? c.dropWeight : dropDefault());
 const dropsToMl = (c, n) => { const w = dropW(c); return w ? n * w : 0; };
 const mlToDrops = (c, ml) => { const w = dropW(c); return w ? ml / w : null; };
 const dropsTxt = (n) => (n === 1 ? '1 drop' : `${n} drops`);
+
+function subline(w, c) {
+  const salts = c.salts.map((s) => SALTS[s.salt].label).join(', ');
+  const base = w.base?.kind && w.base.kind !== 'distilled' ? (bottled(w.base.brand)?.name || 'a base water') : '';
+  if (!base) return salts || 'No additions';
+  return salts ? `${salts}, on ${base}` : `${base}, as it comes`;
+}
 
 function newWater() {
   return {
@@ -69,8 +77,11 @@ export function list(el) {
     <div class="unit-row"><span>Show hardness in</span>${scale('unit', unit(), Object.keys(UNITS), { labels: Object.values(UNITS).map((x) => x.short), required: true })}</div>
     ${ws.length ? `<ul class="rows">${comps.map(({ w, c }) => `<li><a class="row" href="#/water/${w.id}"><div class="row-main"><span class="row-title">${esc(w.name || 'Water')}</span>
       <span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(c.sum)} mg/L minerals</span></span>
-      <span class="row-sub">${esc(c.salts.map((s) => SALTS[s.salt].label).join(', ') || 'No additions')}${w.base?.kind && w.base.kind !== 'distilled' ? ', on a base water' : ''}</span></div></a></li>`).join('')}</ul>`
+      <span class="row-sub">${esc(subline(w, c))}</span></div></a></li>`).join('')}</ul>`
       : empty('Build brew water from distilled water and a few salts. Pick a target hardness and alkalinity and the app works out the grams, or enter the salts you already use.', '<a class="btn primary" href="#/water/new">New water</a>')}
+    <h2>Bottled waters</h2>
+    <p class="hint">Label values. Tap one to brew with it as it comes, or choose it as the starting water in a recipe and add minerals.</p>
+    <ul class="rows compact">${BOTTLED.map((b) => { const c = compose({ mode: 'salts', base: { kind: 'label', fraction: 100, ions: b.ions }, salts: [] }); return `<li><button type="button" class="row" data-act="use-bottled" data-id="${b.id}" style="width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="row-main"><span class="row-title">${esc(b.name)}</span><span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(b.tds)} mg/L dry residue</span></span><span class="row-sub">${esc(b.origin)}</span></div></button></li>`; }).join('')}</ul>
     <h2>Map</h2>
     ${gkMap(comps.map(({ w, c }, i) => ({ x: toUnit(c.kh, unit()), y: toUnit(c.gh, unit()), cls: 's1', label: comps.length <= 4 ? w.name || 'Water' : '', tip: `${w.name || 'Water'}: GH ${u(c.gh)}, KH ${u(c.kh)} ${uShort()}` })))}
     <h2>Concentrates</h2>
@@ -92,6 +103,16 @@ export function list(el) {
     }).join('')}</ul>`;
   };
   concRows();
+  el.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act=use-bottled]');
+    if (!b) return;
+    // reuse a saved "as it comes" water for this brand, or make one
+    const id = b.dataset.id, info = bottled(id);
+    const found = db.waters.find((w) => w.base?.brand === id && w.mode === 'salts' && !(w.salts || []).length && (w.base.fraction ?? 100) === 100);
+    const w = found || upsert('waters', { name: info.name, volume: 1, mode: 'salts', notes: '', salts: [], base: { kind: 'label', brand: id, fraction: 100, ions: { ...info.ions }, caShare: 70 }, target: { gh: 80.7, kh: 40.1, caShare: 0, mgSalt: 'epsom', caSalt: 'cacl2', bufferSalt: 'nahco3' } });
+    if (!found) toast(`${info.name} added to your waters`);
+    go(`#/water/${w.id}`);
+  });
   const st = { unit: unit(), dropCount: db.settings.dropCount ?? 20, dropMass: db.settings.dropMass ?? null };
   bindDraft(el, st, (path) => {
     if (path === 'unit') { setSetting('unit', st.unit || unit()); hooks.rerender(); return; }
@@ -111,6 +132,7 @@ export function edit(el, id) {
     tgh: +trim0(toUnit(d.target.gh || 0, unit()), 2), tkh: +trim0(toUnit(d.target.kh || 0, unit()), 2),
     bgh: d.base.gh != null ? +trim0(toUnit(d.base.gh, unit()), 2) : null, bkh: d.base.kh != null ? +trim0(toUnit(d.base.kh, unit()), 2) : null,
     preset: '',
+    base: d.base.kind === 'label' && d.base.brand ? `brand:${d.base.brand}` : d.base.kind,
   };
   d._v = view;
 
@@ -119,7 +141,7 @@ export function edit(el, id) {
     <form class="pad form" onsubmit="return false">
       <div class="grid2">${field('Name', input('name', d.name, { placeholder: 'e.g. Light Mg water' }))}${field('Batch size', input('volume', d.volume, { type: 'number', unit: 'L' }))}</div>
       <h2>Starting water</h2>
-      ${field('Base', select('base.kind', d.base.kind, [['distilled', 'Distilled or reverse-osmosis water'], ['label', 'Bottled or tap water, from its label'], ['hardness', 'Tap water, from GH and KH (TH and TAC)']]))}
+      ${field('Base', select('_v.base', view.base, [['distilled', 'Distilled or reverse-osmosis water'], ...BOTTLED.map((b) => [`brand:${b.id}`, `${b.name} (bottled)`]), ['label', 'Other bottled or tap water, from its label'], ['hardness', 'Tap water, from GH and KH (TH and TAC)']]))}
       <div data-live="base"></div>
       <h2>Minerals</h2>
       ${scale('mode', d.mode, ['target', 'salts'], { labels: ['Aim for a GH and KH', 'Enter my own salts'], cls: 'wide', required: true })}
@@ -136,7 +158,8 @@ export function edit(el, id) {
     if (b.kind === 'distilled') { box.innerHTML = ''; return; }
     const frac = field('Share of the batch', input('base.fraction', b.fraction, { type: 'number', unit: '%' }), 'The rest is distilled water. Use less than 100 % to dilute hard water.');
     if (b.kind === 'label') {
-      box.innerHTML = `${frac}<p class="hint">Copy the mineral values from the label, in mg/L.</p><div class="grid3">${IONS.map((i) => field(ION_LABEL[i], input(`base.ions.${i}`, b.ions?.[i], { type: 'number', unit: 'mg/L' }))).join('')}</div>`;
+      const br = bottled(b.brand);
+      box.innerHTML = `${frac}<p class="hint">${br ? `Values from the ${esc(br.name)} label, in mg/L. Change them if your bottle says otherwise.` : 'Copy the mineral values from the label, in mg/L.'}</p><div class="grid3">${IONS.map((i) => field(ION_LABEL[i], input(`base.ions.${i}`, b.ions?.[i], { type: 'number', unit: 'mg/L' }))).join('')}</div>`;
     } else {
       box.innerHTML = `${frac}<div class="grid2">${field('GH or TH', input('_v.bgh', view.bgh, { type: 'number', unit: uShort() }))}${field('KH or TAC', input('_v.bkh', view.bkh, { type: 'number', unit: uShort() }))}</div>${field('Calcium share of the hardness', input('base.caShare', b.caShare, { type: 'number', unit: '%' }), 'Tap water is mostly calcium. 70 % is a reasonable guess if you don’t know.')}`;
     }
@@ -195,16 +218,17 @@ export function edit(el, id) {
     }
     const dropsNoWeight = d.mode === 'salts' && (d.salts || []).some((s) => s.conc && s.unit === 'drops' && !dropW(get('concentrates', s.conc)));
     const baseL = d.base.kind !== 'distilled' ? (v * (d.base.fraction ?? 100)) / 100 : 0;
+    const baseName = esc(bottled(d.base.brand)?.name || 'your base water');
     const usesConc = d.mode === 'salts' && (d.salts || []).some((s) => s.conc);
     const ionRows = IONS.map((i) => [ION_LABEL[i], `${trim0(c.ions[i], 1)} mg/L`, c.base[i] > 0.05 ? `${trim0(c.base[i], 1)} from base` : '']);
     const caPct = c.gh > 0 ? (100 * (c.ions.Ca / MM.Ca)) / (c.gh / 100.087) : null;
     box.innerHTML = `<div class="pad">
       <h2>To make ${trim0(v, 2)} L</h2>
       ${d.mode === 'target' || !usesConc ? `<ol class="steps">
-        <li>${baseL ? `Start with <b>${trim0(baseL, 2)} L</b> of your base water and top up to ${trim0(v, 2)} L with distilled water.` : `Start with <b>${trim0(v, 2)} L</b> of distilled water.`}</li>
+        <li>${!baseL ? `Start with <b>${trim0(v, 2)} L</b> of distilled water.` : baseL >= v - 1e-9 ? `Start with <b>${trim0(v, 2)} L</b> of ${baseName}.` : `Start with <b>${trim0(baseL, 2)} L</b> of ${baseName} and top up to ${trim0(v, 2)} L with distilled water.`}</li>
         ${lines.length ? `<li>Dissolve<ul class="dose">${lines.join('')}</ul></li>` : ''}
       </ol>
-      ${whole ? `<p class="hint">Rounded to whole drops, the water comes out at GH ${u(whole.gh)} and KH ${u(whole.kh)} ${uShort()}.</p>` : ''}` : `<p class="hint">Mix the amounts above into ${baseL ? `${trim0(baseL, 2)} L of base water topped up` : 'distilled water'} to ${trim0(v, 2)} L.</p>`}
+      ${whole ? `<p class="hint">Rounded to whole drops, the water comes out at GH ${u(whole.gh)} and KH ${u(whole.kh)} ${uShort()}.</p>` : ''}` : `<p class="hint">Mix the amounts above into ${!baseL ? `${trim0(v, 2)} L of distilled water` : baseL >= v - 1e-9 ? `${trim0(v, 2)} L of ${baseName}` : `${trim0(baseL, 2)} L of ${baseName} topped up to ${trim0(v, 2)} L with distilled water`}.</p>`}
       ${dropsNoWeight ? '<p class="warn">Set your drop weight under Dropper on the Water page so drops can be counted.</p>' : ''}
       ${c.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${readout([[u(c.gh), `GH ${uShort()}`], [u(c.kh), `KH ${uShort()}`], [num(c.sum), 'mg/L minerals'], caPct != null ? [`${Math.round(caPct)}%`, 'of GH is calcium'] : null])}
@@ -215,7 +239,15 @@ export function edit(el, id) {
 
   renderStatic();
   bindDraft(el, d, (k) => {
-    if (k === 'base.kind') { renderBase(); }
+    if (k === '_v.base') {
+      const v = view.base || 'distilled';
+      if (v.startsWith('brand:')) {
+        const br = bottled(v.slice(6));
+        Object.assign(d.base, { kind: 'label', brand: br.id, ions: { ...br.ions } });
+        if (!d.name) { d.name = `${br.name} based`; el.querySelector('[data-bind=name]').value = d.name; }
+      } else { d.base.kind = v; delete d.base.brand; }
+      renderBase();
+    }
     if (k === 'mode') {
       // start "own salts" from what the target calculation gave, so you can tweak it
       if (d.mode === 'salts') d.salts = compose(effective({ ...d, mode: 'target' })).salts.map((s) => ({ salt: s.salt, mgL: +s.mgL.toFixed(2) }));

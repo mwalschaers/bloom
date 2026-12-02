@@ -1,10 +1,10 @@
 // Offline cache for Bloom. Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'bloom-1.1.0';
+const VERSION = 'bloom-1.2.0';
 const FONTS = 'bloom-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',
-  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js',
+  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js',
 ];
 
 self.addEventListener('install', (e) => {
