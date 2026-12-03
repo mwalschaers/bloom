@@ -1,7 +1,7 @@
 // Water: recipes from targets or from salts, base waters, concentrates, and a GH/KH map.
 import { db, get, upsert, remove, setSetting } from './store.js';
-import { esc, num, trim0, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, scale, hooks } from './ui.js';
-import { SALTS, IONS, ION_LABEL, UNITS, TARGETS, compose, toUnit, fromUnit, concMgPerMl, concPerMlPerL, ionsFromHardness, MM } from './chem.js';
+import { esc, num, trim0, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, scale, hooks, fmtDate } from './ui.js';
+import { SALTS, IONS, ION_LABEL, UNITS, TARGETS, compose, toUnit, fromUnit, concMgPerMl, concPerMlPerL, ionsFromHardness, MM, gh as ghOf, kh as khOf } from './chem.js';
 import { scatter, dataTable } from './charts.js';
 import { notFound } from './brew.js';
 import { BOTTLED, bottled } from './catalog.js';
@@ -54,6 +54,89 @@ export function effective(w) {
   return { ...w, salts, base };
 }
 export const composeWater = (w) => compose(effective(w));
+
+const caShareOf = (c) => (c.gh > 0 ? (100 * (c.ions.Ca / MM.Ca)) / (c.gh / 100.087) : 0);
+
+function nextWaterName(name) {
+  const m = name.match(/^(.*?)(?:\s+v(\d+))?$/);
+  let n = m[2] ? +m[2] + 1 : 2;
+  while (db.waters.some((x) => x.name === `${m[1]} v${n}`)) n++;
+  return `${m[1]} v${n}`;
+}
+
+// Water changes that answer what was tasted, as an alternative to changing the recipe.
+// Magnesium and calcium (GH) pull flavour out of the coffee; bicarbonate (KH) neutralises its acids;
+// calcium leans to body, magnesium to clarity. Returns null, or { items, hint, water } where water is a ready variant.
+export function waterAdvice(t, sug) {
+  const af = t.acidityFeel || [], fin = t.finish || [], mf = t.mouthfeel || [], it = t.intensity || {};
+  const want = { gh: 0, kh: 0, ca: 0 };
+  if (sug.under && !sug.over) want.gh = 1;
+  if (sug.over && !sug.under) want.gh = -1;
+  const sharp = !sug.under && (af.includes('Sharp') || af.includes('Sour') || fin.includes('Sour'));
+  const muted = (it.acidity != null && it.acidity <= 1) || fin.includes('Chalky');
+  if (sharp && !muted) want.kh = 1;
+  if (muted && !sharp) want.kh = -1;
+  if (!sug.weak && (mf.includes('Thin') || mf.includes('Watery') || (it.body != null && it.body <= 1))) want.ca = 1;
+
+  const w = get('waters', t.waterId);
+  if (!w) {
+    const items = [
+      want.gh > 0 && 'Harder water, with more magnesium, extracts more',
+      want.gh < 0 && 'Softer water extracts less',
+      want.kh > 0 && 'A little more buffer (baking soda) tames sharp acidity',
+      want.kh < 0 && 'Less buffer lets more of the acidity through',
+      want.ca > 0 && 'More calcium gives a fuller body',
+    ].filter(Boolean);
+    return items.length ? { items, hint: 'Add the water you used to this tasting to get exact amounts.', water: null } : null;
+  }
+
+  const c = composeWater(w);
+  const eff = effective(w);
+  // calcium share of what you add: the recipe's own setting, or what your salts give (a bottle's own calcium doesn't count)
+  const ca0 = w.mode === 'target' ? (w.target?.caShare ?? 0) : caShareOf(compose({ mode: 'salts', base: { kind: 'distilled' }, salts: eff.salts }));
+  const big = Math.abs(t.extraction ?? 0) === 2 ? 1.5 : 1;
+  // very soft water is rarely the cause of over-extraction, and there is little left to take out
+  if (want.gh < 0 && c.gh < 30) want.gh = 0;
+  if (want.kh < 0 && c.kh < 5) want.kh = 0;
+  if (want.ca > 0 && ca0 > 95) want.ca = 0;
+  if (!want.gh && !want.kh && !want.ca) return null;
+  let gh1 = want.gh ? Math.round(Math.max(0, c.gh + want.gh * big * Math.max(15, 0.2 * c.gh))) : c.gh;
+  let kh1 = want.kh ? Math.round(Math.max(0, c.kh + want.kh * Math.max(5, 0.25 * c.kh))) : c.kh;
+  const ca1 = want.ca ? Math.min(100, Math.round(ca0 + 30)) : Math.round(ca0);
+
+  // if the base water alone is already above the new targets, use less of it
+  const frac0 = eff.base.kind === 'distilled' ? 100 : (eff.base.fraction ?? 100);
+  const bGH = ghOf(c.base), bKH = khOf(c.base);
+  const ratio = Math.min(1, bGH > gh1 + 0.5 ? gh1 / bGH : 1, bKH > kh1 + 0.5 ? kh1 / bKH : 1);
+  const frac1 = ratio < 1 ? Math.floor((frac0 * ratio) / 5) * 5 : frac0;
+  // aim exactly at what the diluted base gives, so no crumbs of salt are needed to make up the rounding
+  if (frac1 < frac0) {
+    const f = frac1 / frac0;
+    if (bGH > gh1 + 0.5) gh1 = Math.round(bGH * f * 10) / 10;
+    if (bKH > kh1 + 0.5) kh1 = Math.round(bKH * f * 10) / 10;
+  }
+
+  const pick = (role, k, dflt) => (w.mode === 'target' && w.target?.[k]) || eff.salts.map((s) => s.salt).find((s) => SALTS[s]?.role === role) || dflt;
+  const mgSalt = pick('mg', 'mgSalt', 'epsom'), caSalt = pick('ca', 'caSalt', 'cacl2'), bufferSalt = pick('buffer', 'bufferSalt', 'nahco3');
+  const baseName = bottled(eff.base.brand)?.name || 'base water';
+  const sl = (k) => (k === 'epsom' ? 'Epsom salt' : SALTS[k].label.toLowerCase());
+  const items = [
+    want.gh > 0 && `Harder water extracts more: GH ${u(c.gh)} to ${u(gh1)} ${uShort()}, with more ${sl(mgSalt)}`,
+    want.gh < 0 && `Softer water extracts less: GH ${u(c.gh)} to ${u(gh1)} ${uShort()}`,
+    want.kh > 0 && `More buffer tames sharp acidity: KH ${u(c.kh)} to ${u(kh1)} ${uShort()}, with more ${sl(bufferSalt)}`,
+    want.kh < 0 && `Less buffer lets the acidity through: KH ${u(c.kh)} to ${u(kh1)} ${uShort()}`,
+    want.ca > 0 && `More calcium for a fuller body: calcium share of the GH ${Math.round(ca0)} to ${ca1} %, with ${sl(caSalt)}`,
+    frac1 < frac0 && `Use ${frac1} % ${baseName} and the rest distilled water`,
+  ].filter(Boolean);
+  const water = {
+    name: nextWaterName(w.name || 'Water'), volume: w.volume > 0 ? w.volume : 1, mode: 'target', parentId: w.id,
+    notes: `Adjusted from ${w.name || 'Water'} after the tasting of ${fmtDate(t.date)}.`,
+    base: { ...clone(w.base || { kind: 'distilled' }), fraction: frac1 },
+    target: { gh: gh1, kh: kh1, caShare: ca1, mgSalt, caSalt, bufferSalt },
+    salts: [],
+  };
+  return { items, hint: 'Magnesium and calcium pull flavour out of the coffee. Bicarbonate neutralises its acids. Calcium leans to body, magnesium to clarity.', water };
+}
 
 function gkMap(points, w = 360, h = 230) {
   const pts = [

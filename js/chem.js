@@ -91,7 +91,8 @@ export function solve(t, base = zeroIons()) {
   const haveCa = (base.Ca || 0) / MM.Ca, haveMg = (base.Mg || 0) / MM.Mg;
   const wantHCO3 = KH / (CACO3 / 2), haveHCO3 = (base.HCO3 || 0) / MM.HCO3;
   const salts = [];
-  const add = (salt, mmol) => { if (mmol > 1e-9) salts.push({ salt, mgL: mmol * SALTS[salt].mm }); };
+  // below 0.5 mg/L an addition changes GH or KH by well under 1 ppm and can't be weighed, so it is left out
+  const add = (salt, mmol) => { if (mmol * SALTS[salt].mm >= 0.5) salts.push({ salt, mgL: mmol * SALTS[salt].mm }); };
   // GH comes first: calcium or magnesium already in the base water counts toward it, so the share may shift
   let ca = wantCa, mg = wantMg;
   if (haveCa > ca) { ca = haveCa; mg = Math.max(haveMg, hard - ca); }
