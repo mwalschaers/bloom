@@ -5,6 +5,7 @@ import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDIT
 import { beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf } from './model.js';
 import { dotplot } from './charts.js';
 import { notFound } from './brew.js';
+import { waterAdvice } from './water.js';
 
 const EXT_LABELS = ['Sour, thin', 'A bit sour', 'Balanced', 'A bit bitter', 'Bitter, drying'];
 const STR_LABELS = ['Watery', 'A bit weak', 'Right', 'A bit strong', 'Heavy'];
@@ -206,6 +207,7 @@ export function detail(el, id) {
   const sug = suggestions(t);
   const r = get('recipes', t.recipeId);
   const appl = sug.items.filter((s) => s.change);
+  const wa = waterAdvice(t, sug);
   const notesByPhase = (t.notes || []).map((n) => ({ ...n, info: noteInfo(n.id, db.customNotes) }));
   const line = (label, intensity, words) => (intensity != null || words?.length ? `<li><span>${label}</span><b>${intensity != null ? `${intensity}/5` : ''}</b><em>${esc((words || []).join(', '))}</em></li>` : '');
   const scoreRows = CVA.map(([k, label]) => ({ label, a: t.scores?.[k] }));
@@ -227,6 +229,7 @@ export function detail(el, id) {
     </ul>
     ${sug.items.length ? `<section class="next"><h2>For the next brew</h2>${sug.why.length ? `<p class="hint">Because ${esc(sug.why.join(' and '))}.</p>` : ''}<ul>${sug.items.map((s) => `<li>${esc(s.text)}</li>`).join('')}</ul>${r && appl.length ? `<button type="button" class="btn primary" data-act="tweak">Make a variant of ${esc(r.name || r.method)} with ${appl.length === 1 ? 'this change' : 'these changes'}</button>` : ''}</section>`
       : t.extraction === 0 && t.strength === 0 ? '<section class="next"><h2>For the next brew</h2><p>Balanced and the right strength. Keep this recipe.</p></section>' : ''}
+    ${wa ? `<section class="next"><h2>${sug.items.length ? 'Or change the water' : 'Try changing the water'}</h2><ul>${wa.items.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p class="hint">${esc(wa.hint)}</p>${wa.water ? `<button type="button" class="btn${appl.length ? '' : ' primary'}" data-act="water">${r ? `Make ${esc(wa.water.name)} and a variant of ${esc(r.name || r.method)} that uses it` : `Make ${esc(wa.water.name)}`}</button>` : ''}</section>` : ''}
     ${scoreRows.some((x) => x.a) ? `<h2>Scores</h2>${dotplot(scoreRows, { aName: 'This cup' })}` : ''}
     ${t.cooling ? `<h2>As it cooled</h2><p class="notes">${esc(t.cooling)}</p>` : ''}
     ${t.comment ? `<h2>Comments</h2><p class="notes">${esc(t.comment)}</p>` : ''}
@@ -238,6 +241,11 @@ export function detail(el, id) {
       const change = Object.assign({}, ...appl.map((s) => s.change));
       const v = upsert('recipes', variantOf(r, change));
       toast(`Made ${v.name}`); go(`#/brew/${v.id}`);
+    }
+    if (a === 'water') {
+      const w = upsert('waters', wa.water);
+      const v = r ? upsert('recipes', variantOf(r, { waterId: w.id })) : null;
+      toast(v ? `Made ${w.name} and ${v.name}` : `Made ${w.name}`); go(`#/water/${w.id}`);
     }
     if (a === 'again') go(`#/taste/new?${new URLSearchParams({ ...(t.beanId && { bean: t.beanId }), ...(t.recipeId && { recipe: t.recipeId }) })}`);
     if (a === 'delete' && confirm('Delete this tasting?')) { remove('tastings', t.id); go('#/taste'); }
