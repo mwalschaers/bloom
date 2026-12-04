@@ -6,6 +6,7 @@ import { beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, ext
 import { dotplot } from './charts.js';
 import { notFound } from './brew.js';
 import { waterAdvice } from './water.js';
+import { famIcon, flavourRing, cupFamilies } from './glyphs.js';
 
 const EXT_LABELS = ['Sour, thin', 'A bit sour', 'Balanced', 'A bit bitter', 'Bitter, drying'];
 const STR_LABELS = ['Watery', 'A bit weak', 'Right', 'A bit strong', 'Heavy'];
@@ -17,9 +18,9 @@ export function list(el) {
   ${ts.length ? `<ul class="rows">${ts.map((t) => {
     const top = [...(t.notes || [])].sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).slice(0, 4).map((n) => noteInfo(n.id, db.customNotes));
     const sc = tastingScore(t);
-    return `<li><a class="row" href="#/taste/${t.id}"><div class="row-main"><span class="row-title">${esc(beanShort(t.beanId) || 'Unknown coffee')}</span>
+    return `<li><a class="row" href="#/taste/${t.id}">${flavourRing(cupFamilies(t, db.customNotes), { size: 40, stroke: 6 })}<div class="row-main"><span class="row-title">${esc(beanShort(t.beanId) || 'Unknown coffee')}</span>
       <span class="row-meta"><span>${esc(fmtDate(t.date))}</span>${t.recipeId ? `<span>${esc(recipeName(t.recipeId))}</span>` : ''}</span>
-      ${top.length ? `<span class="row-notes">${top.map((n) => `<span><i class="cat-dot" style="background:${CAT[n.cat]?.color}"></i>${esc(n.label)}</span>`).join('')}</span>` : ''}</div>
+      ${top.length ? `<span class="row-notes">${top.map((n) => `<span>${famIcon(n.cat, 'fi sm')}${esc(n.label)}</span>`).join('')}</span>` : ''}</div>
       <div class="row-side score">${sc != null ? sc : tastingOverall(t) ? `${tastingOverall(t)}/9` : ''}</div></a></li>`;
   }).join('')}</ul>` : empty('Log each cup: what you tasted, how it felt, and a score. Over time the Insights tab shows which recipes and waters work best for each coffee.', '<a class="btn primary" href="#/taste/new">New tasting</a>')}`;
 }
@@ -123,7 +124,7 @@ export function edit(el, id, params = {}) {
   const eyText = (ey, t) => (ey != null ? `Extraction yield <b>${ey.toFixed(1)} %</b> (TDS × drink weight ÷ dose)` : t.brew?.tds ? 'Add the drink weight and dose to get the extraction yield.' : '');
 
   const renderCats = () => {
-    el.querySelector('[data-live=cats]').innerHTML = CATEGORIES.map((c) => `<button type="button" class="cat ${pick.cat === c.id ? 'on' : ''}" data-act="cat" data-cat="${c.id}" aria-pressed="${pick.cat === c.id}"><i class="cat-dot" style="background:${c.color}"></i>${esc(c.label)}</button>`).join('');
+    el.querySelector('[data-live=cats]').innerHTML = CATEGORIES.map((c) => `<button type="button" class="cat ${pick.cat === c.id ? 'on' : ''}" data-act="cat" data-cat="${c.id}" aria-pressed="${pick.cat === c.id}">${famIcon(c.id)}${esc(c.label)}</button>`).join('');
   };
   const isOn = (nid) => d.notes.some((n) => n.id === nid);
   const noteChip = (n) => `<button type="button" class="note ${isOn(n.id) ? 'on' : ''} ${n.sca ? 'sca' : ''}" data-act="note" data-id="${esc(n.id)}" aria-pressed="${isOn(n.id)}">${esc(n.label)}</button>`;
@@ -146,7 +147,7 @@ export function edit(el, id, params = {}) {
     if (!d.notes.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<h3 class="sel-title">In this cup (${d.notes.length})</h3><ul class="selected">${d.notes.map((n, i) => {
       const info = noteInfo(n.id, db.customNotes);
-      return `<li><div class="sel-head"><i class="cat-dot" style="background:${CAT[info.cat]?.color}"></i><b>${esc(info.label)}</b><span class="muted">${esc(CAT[info.cat]?.label || '')}</span>
+      return `<li><div class="sel-head">${famIcon(info.cat)}<b>${esc(info.label)}</b><span class="muted">${esc(CAT[info.cat]?.label || '')}</span>
         <button type="button" class="icon-btn" data-act="unnote" data-id="${esc(n.id)}" aria-label="Remove ${esc(info.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
         <div class="sel-controls">${scale(`notes.${i}.intensity`, n.intensity, [1, 2, 3], { labels: INT_LABELS, required: true, cls: 'meter' })}${chips(`notes.${i}.phases`, n.phases || [], PHASES)}</div></li>`;
     }).join('')}</ul>`;
@@ -208,22 +209,30 @@ export function detail(el, id) {
   const r = get('recipes', t.recipeId);
   const appl = sug.items.filter((s) => s.change);
   const wa = waterAdvice(t, sug);
+  const fams = cupFamilies(t, db.customNotes);
   const notesByPhase = (t.notes || []).map((n) => ({ ...n, info: noteInfo(n.id, db.customNotes) }));
   const line = (label, intensity, words) => (intensity != null || words?.length ? `<li><span>${label}</span><b>${intensity != null ? `${intensity}/5` : ''}</b><em>${esc((words || []).join(', '))}</em></li>` : '');
   const scoreRows = CVA.map(([k, label]) => ({ label, a: t.scores?.[k] }));
 
   el.innerHTML = `${topbar(beanShort(t.beanId) || 'Tasting', { back: '#/taste', actions: `<a class="btn" href="#/taste/${t.id}/edit">Edit</a>` })}
   <div class="pad">
-    <p class="lede">${get('beans', t.beanId)?.roaster ? `<a href="#/beans/${t.beanId}">${esc(get('beans', t.beanId).roaster)}</a>, ` : ''}${esc(fmtDate(t.date, true))}${t.recipeId ? `, <a href="#/brew/${t.recipeId}">${esc(recipeName(t.recipeId))}</a>` : ''}${t.waterId ? `, <a href="#/water/${t.waterId}">${esc(waterName(t.waterId))}</a>` : ''}</p>
-    ${readout([sc != null ? [sc, 'cupping score'] : ov ? [`${ov}/9`, 'overall'] : null, ey != null ? [`${ey.toFixed(1)}%`, 'extraction'] : null, t.brew?.tds ? [`${trim0(t.brew.tds, 2)}%`, 'TDS'] : null, t.brew?.time ? [mmss(t.brew.time), 'brew time'] : null])}
-    ${notesByPhase.length ? `<h2>Flavour</h2><ul class="tasted">${notesByPhase.sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).map((n) => `<li><i class="cat-dot" style="background:${CAT[n.info.cat]?.color}"></i><b>${esc(n.info.label)}</b><span class="pips" aria-label="${INT_LABELS[(n.intensity || 2) - 1]}">${[1, 2, 3].map((k) => `<i class="${k <= (n.intensity || 2) ? 'on' : ''}"></i>`).join('')}</span><span class="muted">${esc((n.phases || []).join(', '))}</span></li>`).join('')}</ul>` : ''}
+    <dl class="meta">
+      <div><dt>Tasted</dt><dd>${esc(fmtDate(t.date, true))}</dd></div>
+      ${get('beans', t.beanId) ? `<div><dt>Coffee</dt><dd><a href="#/beans/${t.beanId}">${esc(beanLabel(get('beans', t.beanId)))}</a></dd></div>` : ''}
+      ${t.recipeId ? `<div><dt>Recipe</dt><dd><a href="#/brew/${t.recipeId}">${esc(recipeName(t.recipeId))}</a></dd></div>` : ''}
+      ${t.waterId ? `<div><dt>Water</dt><dd><a href="#/water/${t.waterId}">${esc(waterName(t.waterId))}</a></dd></div>` : ''}
+    </dl>
+    ${fams.length || sc != null || ov ? `<div class="cup-hero">${flavourRing(fams, { size: 140, stroke: 12, gap: 3, center: sc != null ? `<b class="n${String(sc).length}">${sc}</b><span>cupping score</span>` : ov ? `<b>${ov}/9</b><span>overall</span>` : '' })}
+      ${fams.length ? `<ul class="fam-legend">${[...fams].sort((a, b) => b.share - a.share).map((f) => `<li>${famIcon(f.id)}<span>${esc(f.label)}</span><b>${Math.round(f.share * 100)} %</b></li>`).join('')}</ul>` : '<p class="hint">Add flavour notes to see which families this cup leans to.</p>'}</div>` : ''}
+    ${readout([ey != null ? [`${ey.toFixed(1)}%`, 'extraction'] : null, t.brew?.tds ? [`${trim0(t.brew.tds, 2)}%`, 'TDS'] : null, t.brew?.time ? [mmss(t.brew.time), 'brew time'] : null], 'small')}
+    ${notesByPhase.length ? `<h2>Flavour</h2><ul class="tasted">${notesByPhase.sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).map((n) => `<li>${famIcon(n.info.cat)}<b>${esc(n.info.label)}</b><span class="pips" aria-label="${INT_LABELS[(n.intensity || 2) - 1]}">${[1, 2, 3].map((k) => `<i class="${k <= (n.intensity || 2) ? 'on' : ''}"></i>`).join('')}</span><span class="muted">${esc((n.phases || []).join(', '))}</span></li>`).join('')}</ul>` : ''}
     <h2>Structure</h2>
     <ul class="struct-sum">
       ${line('Acidity', t.intensity?.acidity, [...(t.acidityKind || []), ...(t.acidityFeel || [])])}
       ${line('Sweetness', t.intensity?.sweetness, [])}
       ${line('Body', t.intensity?.body, t.mouthfeel)}
       ${line('Bitterness', t.intensity?.bitterness, [])}
-      ${t.finishLength || t.finish?.length ? `<li><span>Finish</span><b>${esc(t.finishLength || '')}</b><em>${esc((t.finish || []).join(', '))}</em></li>` : ''}
+      ${t.finishLength || t.finish?.length ? `<li><span>Finish</span><b></b><em>${esc([t.finishLength, ...(t.finish || [])].filter(Boolean).map((w, i) => (i ? w.toLowerCase() : w)).join(', '))}</em></li>` : ''}
       ${t.extraction != null ? `<li><span>Extraction</span><b></b><em>${EXT_LABELS[t.extraction + 2]}</em></li>` : ''}
       ${t.strength != null ? `<li><span>Strength</span><b></b><em>${STR_LABELS[t.strength + 2]}</em></li>` : ''}
     </ul>

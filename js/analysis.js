@@ -3,6 +3,7 @@ import { db } from './store.js';
 import { CVA, CAT, CATEGORIES, noteInfo } from './lexicon.js';
 import { hbars, dotplot, dataTable, chartBlock } from './charts.js';
 import { esc } from './ui.js';
+import { famIcon } from './glyphs.js';
 
 export function noteCounts(ts) {
   const m = new Map();
@@ -32,7 +33,7 @@ export function avgScores(ts) {
 export function fingerprintBlock(ts, id, title = 'Most-noticed flavours') {
   const top = noteCounts(ts).slice(0, 12);
   if (!top.length) return '';
-  const rows = top.map((e) => { const info = noteInfo(e.id, db.customNotes); return { label: info.label, value: e.weight, dot: CAT[info.cat]?.color, tip: `${info.label}: noted in ${e.count} tasting${e.count > 1 ? 's' : ''}, total intensity ${e.weight}` }; });
+  const rows = top.map((e) => { const info = noteInfo(e.id, db.customNotes); return { label: info.label, value: e.weight, icon: famIcon(info.cat, 'fi sm'), tip: `${info.label}: noted in ${e.count} tasting${e.count > 1 ? 's' : ''}, total intensity ${e.weight}` }; });
   return chartBlock({
     id, title, sub: 'Weighted by how strongly you noted each one: faint 1, clear 2, dominant 3.',
     chart: hbars(rows),
@@ -45,7 +46,7 @@ export function categoryBlock(ts, id) {
   if (!cats.length) return '';
   return chartBlock({
     id, title: 'Flavour families', sub: 'Your notes grouped by the top tier of the flavour wheel.',
-    chart: hbars(cats.map((c) => ({ label: c.label, value: c.value, dot: c.color }))),
+    chart: hbars(cats.map((c) => ({ label: c.label, value: c.value, icon: famIcon(c.id, 'fi sm') }))),
     table: dataTable(['Family', 'Weighted notes'], cats.map((c) => [c.label, c.value])),
   });
 }

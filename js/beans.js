@@ -5,6 +5,7 @@ import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall
 import { fingerprintBlock, profileBlock } from './analysis.js';
 import { notFound } from './brew.js';
 import { datalists } from './catalog.js';
+import { flavourRing, cupFamilies } from './glyphs.js';
 
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 
@@ -17,7 +18,7 @@ export function list(el, params = {}) {
     const ts = tastingsFor('beanId', b.id);
     const sc = avg(ts.map(tastingScore).filter((x) => x != null));
     const days = b.roastDate ? daysBetween(b.roastDate, today()) : null;
-    return `<li><a class="row" href="#/beans/${b.id}"><div class="row-main"><span class="row-title">${esc(b.name || 'Unnamed coffee')}</span>
+    return `<li><a class="row" href="#/beans/${b.id}">${flavourRing(cupFamilies({ notes: ts.flatMap((x) => x.notes || []) }, db.customNotes), { size: 40, stroke: 6 })}<div class="row-main"><span class="row-title">${esc(b.name || 'Unnamed coffee')}</span>
       <span class="row-meta">${[b.roaster, b.origin, b.process].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</span>
       <span class="row-sub">${[days != null ? `${days} days off roast` : '', ts.length ? `${ts.length} tasting${ts.length > 1 ? 's' : ''}` : 'Not tasted yet'].filter(Boolean).join(', ')}</span></div>
       <div class="row-side score">${sc != null ? sc.toFixed(1) : ''}</div></a></li>`;

@@ -2,8 +2,9 @@
 import { db, exportJSON, importJSON, remove, isMemoryOnly, requestPersistence } from './store.js';
 import { esc, topbar, toast, hooks } from './ui.js';
 import { CAT } from './lexicon.js';
+import { famIcon } from './glyphs.js';
 
-export const VERSION = '1.3.0';
+export const VERSION = '1.4.0';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
@@ -24,7 +25,7 @@ export function view(el) {
     ${window.bloomHasExamples?.() ? '<p>Example coffees, recipes, waters and tastings are loaded. Remove them when you have your own.</p><div class="actions-row"><button type="button" class="btn" data-act="remove-examples">Remove example data</button></div>' : '<p class="hint">Load a few example coffees, recipes and tastings to see how the charts work. You can remove them in one tap.</p><div class="actions-row"><button type="button" class="btn" data-act="load-examples">Load example data</button></div>'}
 
     <h2>Your descriptors</h2>
-    ${db.customNotes.length ? `<ul class="rows compact">${db.customNotes.map((n) => `<li><div class="row"><div class="row-main"><span class="row-title"><i class="cat-dot" style="background:${CAT[n.cat]?.color}"></i>${esc(n.label)}</span><span class="row-sub">${esc(CAT[n.cat]?.label || '')}</span></div><button type="button" class="icon-btn" data-act="del-note" data-id="${esc(n.id)}" aria-label="Delete ${esc(n.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></li>`).join('')}</ul>` : '<p class="hint">Descriptors you add while tasting show up here.</p>'}
+    ${db.customNotes.length ? `<ul class="rows compact">${db.customNotes.map((n) => `<li><div class="row"><div class="row-main"><span class="row-title">${famIcon(n.cat, 'fi sm')} ${esc(n.label)}</span><span class="row-sub">${esc(CAT[n.cat]?.label || '')}</span></div><button type="button" class="icon-btn" data-act="del-note" data-id="${esc(n.id)}" aria-label="Delete ${esc(n.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></li>`).join('')}</ul>` : '<p class="hint">Descriptors you add while tasting show up here.</p>'}
 
     <h2>About</h2>
     <p class="hint">Bloom ${VERSION}. Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
