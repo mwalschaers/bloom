@@ -80,8 +80,8 @@ export function topbar(title, { back = '', actions = '' } = {}) {
   return `<header class="topbar">${back ? `<a class="back" href="${back}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : ''}<h1>${esc(title)}</h1><div class="top-actions">${actions}</div></header>`;
 }
 
-export function readout(items) {
-  return `<div class="readout">${items.filter(Boolean).map(([v, l]) => `<div><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+export function readout(items, cls = '') {
+  return `<div class="readout${cls ? ` ${cls}` : ''}">${items.filter(Boolean).map(([v, l]) => `<div><b>${v}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
 }
 
 export function empty(text, action = '') {

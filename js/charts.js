@@ -91,10 +91,10 @@ export function linfit(pts) {
   return { a, b, r, n };
 }
 
-// Horizontal bars in HTML. rows: [{label, value, dot?, tip?}]
+// Horizontal bars in HTML. rows: [{label, value, dot? or icon?, tip?}]
 export function hbars(rows, { max = null, fmt = (v) => v } = {}) {
   const M = max || Math.max(1, ...rows.map((r) => r.value));
-  return `<div class="hbars">${rows.map((r) => `<div class="hbar" tabindex="0" data-tip="${esc(r.tip || `${r.label}: ${fmt(r.value)}`)}"><span class="hbar-label">${r.dot ? `<i class="cat-dot" style="background:${r.dot}"></i>` : ''}${esc(r.label)}</span><span class="hbar-track"><span class="hbar-fill" style="width:${(100 * r.value) / M}%"></span></span><span class="hbar-val">${esc(fmt(r.value))}</span></div>`).join('')}</div>`;
+  return `<div class="hbars">${rows.map((r) => `<div class="hbar" tabindex="0" data-tip="${esc(r.tip || `${r.label}: ${fmt(r.value)}`)}"><span class="hbar-label">${r.icon || (r.dot ? `<i class="cat-dot" style="background:${r.dot}"></i>` : '')}${esc(r.label)}</span><span class="hbar-track"><span class="hbar-fill" style="width:${(100 * r.value) / M}%"></span></span><span class="hbar-val">${esc(fmt(r.value))}</span></div>`).join('')}</div>`;
 }
 
 // Dot plot on a 1–9 scale; rows: [{label, a, b}] for two series
