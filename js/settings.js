@@ -3,8 +3,23 @@ import { db, exportJSON, importJSON, remove, isMemoryOnly, requestPersistence } 
 import { esc, topbar, toast, hooks } from './ui.js';
 import { CAT } from './lexicon.js';
 import { famIcon } from './glyphs.js';
+import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 
-export const VERSION = '1.5.1';
+export const VERSION = '1.6.0';
+
+// Share a file where the phone allows it, otherwise download it
+async function saveFile(name, text, type, title, done) {
+  const blob = new Blob([text], { type });
+  const f = new File([blob], name, { type });
+  if (navigator.canShare?.({ files: [f] })) {
+    try { await navigator.share({ files: [f], title }); return; } catch (err) { if (err?.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const link = Object.assign(document.createElement('a'), { href: url, download: name });
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  toast(done);
+}
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
@@ -21,6 +36,16 @@ export function view(el) {
     ${standalone ? '' : `<h2>Install on your phone</h2>
     <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. Coffea then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
 
+    <h2>Research data</h2>
+    <p>A first look at an anonymised format for an open coffee dataset. Nothing is sent anywhere: the file stays with you.</p>
+    <p class="hint" data-live="research"></p>
+    <details class="tool" data-live="research-details"><summary>What the file contains</summary>
+      <p><b>Included:</b> the month of each tasting; the coffee's roaster, origin, variety, process, roast level and days off roast; the recipe (method, dose, ratio, temperature, grinder and grind, pours, TDS and extraction); the water as a calculated mineral composition; flavour notes with intensity and when you noticed them, structure, extraction and strength feel, and scores.</p>
+      <p><b>Left out:</b> comments and notes, coffee, recipe and water names, your own descriptors (only their flavour family), exact dates and times, example data, and anything about this phone. Tastings carry a random contributor ID and record IDs that reveal nothing.</p>
+      <pre data-live="research-sample" hidden style="margin:8px 0 4px;padding:10px 12px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre"></pre>
+    </details>
+    <div class="actions-row"><button type="button" class="btn" data-act="research-json">Export research file</button><button type="button" class="btn" data-act="research-csv">Export as table (CSV)</button></div>
+
     <h2>Example data</h2>
     ${window.bloomHasExamples?.() ? '<p>Example coffees, recipes, waters and tastings are loaded. Remove them when you have your own.</p><div class="actions-row"><button type="button" class="btn" data-act="remove-examples">Remove example data</button></div>' : '<p class="hint">Load a few example coffees, recipes and tastings to see how the charts work. You can remove them in one tap.</p><div class="actions-row"><button type="button" class="btn" data-act="load-examples">Load example data</button></div>'}
 
@@ -30,23 +55,27 @@ export function view(el) {
     <h2>About</h2>
     <p class="hint">Coffea ${VERSION} (called Bloom until 1.4). Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
   </div>`;
+  const rs = researchSummary();
+  el.querySelector('[data-live=research]').textContent = rs.shareable ? `${rs.shareable} tasting${rs.shareable > 1 ? 's' : ''} can go in the file${rs.examples ? `; ${rs.examples} example tasting${rs.examples > 1 ? 's are' : ' is'} left out` : ''}${rs.other ? `; ${rs.other} without notes or scores ${rs.other > 1 ? 'are' : 'is'} skipped` : ''}.` : 'No tastings to include yet. Tastings with flavour notes or scores go in the file; example data never does.';
+  el.querySelector('[data-live=research-details]').addEventListener('toggle', async (e) => {
+    const pre = el.querySelector('[data-live=research-sample]');
+    if (!e.target.open || pre.textContent) return;
+    const recs = await researchRecords();
+    pre.hidden = false;
+    pre.textContent = recs.length ? `Your latest record, of ${recs.length}:\n${JSON.stringify(recs.at(-1), null, 2)}` : 'No records yet.';
+  });
   requestPersistence().then((ok) => { const p = el.querySelector('[data-live=persist]'); if (p) p.textContent = ok ? 'The browser has agreed to keep this data even when the phone is short of space.' : 'Tip: installing the app makes it much less likely that the browser clears its data.'; });
   const file = el.querySelector('[data-file]');
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
-    if (a === 'export') {
-      const name = `coffea-backup-${new Date().toISOString().slice(0, 10)}.json`;
-      const blob = new Blob([exportJSON()], { type: 'application/json' });
-      const f = new File([blob], name, { type: 'application/json' });
-      if (navigator.canShare?.({ files: [f] })) {
-        try { await navigator.share({ files: [f], title: 'Coffea backup' }); return; } catch (err) { if (err?.name === 'AbortError') return; }
-      }
-      const url = URL.createObjectURL(blob);
-      const link = Object.assign(document.createElement('a'), { href: url, download: name });
-      document.body.append(link); link.click(); link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      toast('Backup downloaded');
+    const day = new Date().toISOString().slice(0, 10);
+    if (a === 'export') saveFile(`coffea-backup-${day}.json`, exportJSON(), 'application/json', 'Coffea backup', 'Backup downloaded');
+    if (a === 'research-json' || a === 'research-csv') {
+      const recs = await researchRecords();
+      if (!recs.length) return toast('No tastings to include yet');
+      if (a === 'research-json') saveFile(`coffea-research-${day}.json`, toJSON(recs), 'application/json', 'Coffea research data', 'Research file downloaded');
+      else saveFile(`coffea-research-${day}.csv`, toCSV(recs), 'text/csv', 'Coffea research data', 'Table downloaded');
     }
     if (a === 'import') file.click();
     if (a === 'del-note') { remove('customNotes', b.dataset.id); hooks.rerender(); }
