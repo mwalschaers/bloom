@@ -2,7 +2,7 @@
 import { db, get, upsert, remove, uid } from './store.js';
 import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, nowLocal, chips, scale } from './ui.js';
 import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDITY_FEEL, MOUTHFEEL, FINISH, FINISH_LENGTH, PHASES, cvaScore, noteInfo, searchNotes, slug } from './lexicon.js';
-import { beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf } from './model.js';
+import { beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo } from './model.js';
 import { dotplot } from './charts.js';
 import { notFound } from './brew.js';
 import { waterAdvice } from './water.js';
@@ -11,6 +11,7 @@ import { famIcon, flavourRing, cupFamilies } from './glyphs.js';
 const EXT_LABELS = ['Sour, thin', 'A bit sour', 'Balanced', 'A bit bitter', 'Bitter, drying'];
 const STR_LABELS = ['Watery', 'A bit weak', 'Right', 'A bit strong', 'Heavy'];
 const INT_LABELS = ['Faint', 'Clear', 'Dominant'];
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export function list(el) {
   const ts = [...db.tastings].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -65,6 +66,7 @@ export function edit(el, id, params = {}) {
       <h2>The cup</h2>
       ${field('When', input('date', d.date, { type: 'datetime-local' }))}
       ${field('Coffee', select('beanId', d.beanId, beans), db.beans.length ? '' : 'No coffees yet. <a href="#/beans/new">Add one first</a>, or log this cup without it.')}
+      <div data-live="freezer"></div>
       <div class="grid2">${field('Recipe', select('recipeId', d.recipeId, recipes))}${field('Water', select('waterId', d.waterId, waters))}</div>
       <details class="tool" ${orig || d.recipeId ? 'open' : ''}><summary>Brew details and measurements</summary><div data-live="brew"></div></details>
     </section>
@@ -112,6 +114,17 @@ export function edit(el, id, params = {}) {
     </section>
   </form>`;
 
+  // Only for a coffee that was in the freezer by the tasting date
+  const restHint = () => {
+    const rs = restFor(get('beans', d.beanId), d.date, d.fromFreezer !== false);
+    if (!rs) return 'Add the roast date to the coffee to see how long it has rested.';
+    return rs.frozen ? `${plural(rs.rest, 'day')} of rest: ${rs.before} before freezing${rs.after ? `, ${rs.after} since thawing` : ''}.${rs.frozenDays > 1 ? ` The ${rs.frozenDays} days in the freezer don’t count.` : ''}` : `Counted as a dose that was never frozen: ${plural(rs.off, 'day')} off roast.`;
+  };
+  const renderFreezer = () => {
+    const box = el.querySelector('[data-live=freezer]'), bean = get('beans', d.beanId), day = (d.date || '').slice(0, 10);
+    if (!bean?.frozenDate || !day || day < bean.frozenDate) { delete d.fromFreezer; box.innerHTML = ''; return; }
+    box.innerHTML = `<label class="switch"><input type="checkbox" data-bind="fromFreezer" data-type="bool" ${d.fromFreezer !== false ? 'checked' : ''}> <span>From the freezer</span></label><p class="hint" data-live="rest">${esc(restHint())}</p>`;
+  };
   const renderBrew = () => {
     const b = d.brew;
     const ey = extractionYield(d);
@@ -159,10 +172,12 @@ export function edit(el, id, params = {}) {
     CVA.forEach(([k]) => { const w = el.querySelector(`[data-word="${k}"]`); if (w) w.textContent = CVA_WORDS[d.scores[k]] || ''; });
   };
 
-  renderBrew(); renderCats(); renderPicker(); renderSelected(); renderScore();
+  renderFreezer(); renderBrew(); renderCats(); renderPicker(); renderSelected(); renderScore();
 
   bindDraft(el, d, (k) => {
     if (k === 'recipeId') { prefill(d); renderBrew(); el.querySelector('[data-bind=waterId]').value = d.waterId || ''; el.querySelector('[data-bind=beanId]').value = d.beanId || ''; }
+    if (k === 'recipeId' || k === 'beanId' || k === 'date') renderFreezer();
+    if (k === 'fromFreezer') el.querySelector('[data-live=rest]').textContent = restHint();
     if (k.startsWith('brew.')) el.querySelector('[data-live=ey]').innerHTML = eyText(extractionYield(d), d);
     if (k.startsWith('scores.')) renderScore();
   });
@@ -213,12 +228,14 @@ export function detail(el, id) {
   const notesByPhase = (t.notes || []).map((n) => ({ ...n, info: noteInfo(n.id, db.customNotes) }));
   const line = (label, intensity, words) => (intensity != null || words?.length ? `<li><span>${label}</span><b>${intensity != null ? `${intensity}/5` : ''}</b><em>${esc((words || []).join(', '))}</em></li>` : '');
   const scoreRows = CVA.map(([k, label]) => ({ label, a: t.scores?.[k] }));
+  const rs = restInfo(t);
 
   el.innerHTML = `${topbar(beanShort(t.beanId) || 'Tasting', { back: '#/taste', actions: `<a class="btn" href="#/taste/${t.id}/edit">Edit</a>` })}
   <div class="pad">
     <dl class="meta">
       <div><dt>Tasted</dt><dd>${esc(fmtDate(t.date, true))}</dd></div>
       ${get('beans', t.beanId) ? `<div><dt>Coffee</dt><dd><a href="#/beans/${t.beanId}">${esc(beanLabel(get('beans', t.beanId)))}</a></dd></div>` : ''}
+      ${rs && rs.off >= 0 ? `<div><dt>Rest</dt><dd>${esc(rs.frozen ? `${plural(rs.rest, 'day')}, plus ${rs.frozenDays} in the freezer` : `${plural(rs.off, 'day')} off roast`)}</dd></div>` : ''}
       ${t.recipeId ? `<div><dt>Recipe</dt><dd><a href="#/brew/${t.recipeId}">${esc(recipeName(t.recipeId))}</a></dd></div>` : ''}
       ${t.waterId ? `<div><dt>Water</dt><dd><a href="#/water/${t.waterId}">${esc(waterName(t.waterId))}</a></dd></div>` : ''}
     </dl>

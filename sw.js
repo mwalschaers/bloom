@@ -1,5 +1,5 @@
 // Offline cache for Coffea. Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'coffea-1.6.0';
+const VERSION = 'coffea-1.7.0';
 const FONTS = 'coffea-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',

@@ -5,7 +5,7 @@ import { CAT } from './lexicon.js';
 import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.7.0';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {
@@ -40,7 +40,7 @@ export function view(el) {
     <p>A first look at an anonymised format for an open coffee dataset. Nothing is sent anywhere: the file stays with you.</p>
     <p class="hint" data-live="research"></p>
     <details class="tool" data-live="research-details"><summary>What the file contains</summary>
-      <p><b>Included:</b> the month of each tasting; the coffee's roaster, origin, variety, process, roast level and days off roast; the recipe (method, dose, ratio, temperature, grinder and grind, pours, TDS and extraction); the water as a calculated mineral composition; flavour notes with intensity and when you noticed them, structure, extraction and strength feel, and scores.</p>
+      <p><b>Included:</b> the month of each tasting; the coffee's roaster, origin, variety, process, roast level, days off roast, and rest days not counting time in the freezer; the recipe (method, dose, ratio, temperature, grinder and grind, pours, TDS and extraction); the water as a calculated mineral composition; flavour notes with intensity and when you noticed them, structure, extraction and strength feel, and scores.</p>
       <p><b>Left out:</b> comments and notes, coffee, recipe and water names, your own descriptors (only their flavour family), exact dates and times, example data, and anything about this phone. Tastings carry a random contributor ID and record IDs that reveal nothing.</p>
       <pre data-live="research-sample" hidden style="margin:8px 0 4px;padding:10px 12px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;white-space:pre"></pre>
     </details>
