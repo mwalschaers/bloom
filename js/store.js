@@ -81,6 +81,9 @@ export function importJSON(text, mode = 'merge') {
         if (i >= 0) db[col][i] = item; else db[col].push(item);
       }
     }
+    // keep research IDs stable when moving to a new phone
+    const s = data.settings || {};
+    if (s.researchId && s.researchSecret && !db.settings.researchId) Object.assign(db.settings, { researchId: s.researchId, researchSecret: s.researchSecret });
   }
   save();
   return COLLECTIONS.reduce((n, c) => n + (data[c]?.length || 0), 0);
