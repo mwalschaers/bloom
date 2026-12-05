@@ -1,8 +1,8 @@
-# SL8
+# Considra
 
 *Coffea atypica*
 
-(Called Bloom until version 1.4, then Coffea until 1.7. The name nods to the Kenyan SL varieties, SL28 and SL34.)
+(Called Bloom until version 1.4, Coffea until 1.7 and SL8 in 1.8. The name hides Sidra, a coffee variety from Ecuador, inside "consider".)
 
 A small installable web app (PWA) for pour-over coffee: brew recipes with a pour timer, brew-water chemistry, and a detailed tasting log with charts.
 

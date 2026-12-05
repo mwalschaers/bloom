@@ -1,13 +1,13 @@
-# SL8 research data: format 0.2
+# Considra research data: format 0.2
 
-This describes the anonymised file that the SL8 app exports under Settings → Research data. It is the format a future open dataset of home-brewed coffee would use: each record links a cup's sensory description to its recipe and to the mineral composition of its brew water.
+This describes the anonymised file that the Considra app exports under Settings → Research data. It is the format a future open dataset of home-brewed coffee would use: each record links a cup's sensory description to its recipe and to the mineral composition of its brew water.
 
 Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoever exports it.
 
 ## Files
 
-- **JSON** (`sl8-research-YYYY-MM-DD.json`): an object with `schema` (`sl8-research/0.2`), `exported` (year and month), `licence_suggested` and `records`, a list with one record per tasting. This is the reference format.
-- **CSV** (`sl8-research-YYYY-MM-DD.csv`): the same records as a flat table, one row per tasting. Lists are joined with `;`. Empty cells mean "not recorded".
+- **JSON** (`considra-research-YYYY-MM-DD.json`): an object with `schema` (`considra-research/0.2`), `exported` (year and month), `licence_suggested` and `records`, a list with one record per tasting. This is the reference format.
+- **CSV** (`considra-research-YYYY-MM-DD.csv`): the same records as a flat table, one row per tasting. Lists are joined with `;`. Empty cells mean "not recorded".
 
 ## Privacy by design
 
@@ -25,7 +25,7 @@ Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoeve
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema` | string | Always `sl8-research/0.2` for this version. |
+| `schema` | string | Always `considra-research/0.2` for this version. |
 | `record_id` | string | 24 hex characters; stable, anonymous ID of the tasting. |
 | `contributor_id` | string | Random ID of the contributing phone (UUID). Lets analyses separate taster effects from coffee and water effects. |
 | `month` | string | `YYYY-MM` of the tasting. |
@@ -122,5 +122,5 @@ Suggested: CC0 1.0 (no rights reserved), so the data can be reused without condi
 
 ## Changes
 
-- **0.2** (December 2026): the identifier changed from `coffea-research` to `sl8-research` with the app's new name, fields unchanged. Added `rest_days`, `frozen` and `days_frozen` to `coffee`; day counts now use calendar days, ignoring the time of day.
+- **0.2** (December 2026): the identifier followed the app's renames, from `coffea-research` to `sl8-research` (app 1.8) and then `considra-research` (app 1.9); fields unchanged. Added `rest_days`, `frozen` and `days_frozen` to `coffee`; day counts now use calendar days, ignoring the time of day.
 - **0.1** (December 2026): first draft.
