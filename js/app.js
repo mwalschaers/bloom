@@ -8,7 +8,7 @@ import * as settings from './settings.js';
 import { hooks, toast, qs } from './ui.js';
 import { installTooltip } from './charts.js';
 import { loadExamples, removeExamples, hasExamples } from './examples.js';
-import { decorateHome } from './emblem.js';
+import { masthead } from './emblem.js';
 
 const ID = '([\\w-]+)';
 const routes = [
@@ -35,6 +35,8 @@ const routes = [
 ];
 
 const view = document.getElementById('view');
+const head = masthead();
+view.before(head);
 let cleanup = null;
 let lastPath = '';
 
@@ -51,12 +53,12 @@ function render({ keepScroll = false } = {}) {
   if (!hit) { location.replace('#/brew'); return; }
   const [re, fn, tab, top, fullscreen] = hit;
   document.body.classList.toggle('timing', !!fullscreen);
+  head.style.display = fullscreen ? 'none' : 'flex';
   cleanup = fn(el, path.match(re), qs());
   if (top) addGear(el);
-  if (path === '/brew') decorateHome(el);
   document.querySelectorAll('#tabs a').forEach((a) => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const title = el.querySelector('h1')?.textContent;
-  document.title = title ? `${title} – SL8` : 'SL8';
+  document.title = title ? `${title} – Considra` : 'Considra';
   window.scrollTo(0, keepScroll || path === lastPath ? y : 0);
   lastPath = path;
 }
@@ -84,7 +86,7 @@ render();
 // Offline support and updates
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    const ask = (w) => toast('A new version of SL8 is ready', { label: 'Update', run: () => w.postMessage('skip-waiting') });
+    const ask = (w) => toast('A new version of Considra is ready', { label: 'Update', run: () => w.postMessage('skip-waiting') });
     if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;

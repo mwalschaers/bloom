@@ -1,5 +1,5 @@
-// The SL8 emblem: a coffee branch drawn like a botanical plate, with the motto "Coffea atypica".
-// Shown on the welcome screen, at the foot of the start screen and in About. Inline styles, so no stylesheet change.
+// The Considra emblem: a coffee branch drawn like a botanical plate, with the motto "Coffea atypica".
+// A slim masthead at the top of every page (except the brew timer) and the full emblem in About. Inline styles, so no stylesheet change.
 
 const r1 = (v) => Math.round(v * 10) / 10;
 
@@ -46,25 +46,24 @@ export function sprig(width = 180) {
 }
 
 const MOTTO = 'font-family:Georgia,\'Times New Roman\',serif;font-style:italic;color:var(--ink-2)';
+const NAME = 'font-family:var(--cond);font-weight:600;letter-spacing:.03em;line-height:1';
 
 // The full emblem: drawing, name and motto, centred
 export function emblem() {
   return `<div class="emblem" style="text-align:center;margin:8px auto 22px">
     ${sprig(190)}
-    <div style="font-family:var(--cond);font-weight:600;font-size:44px;line-height:1;letter-spacing:.04em;margin-top:4px">SL8</div>
+    <div style="${NAME};font-size:42px;margin-top:4px">Considra</div>
     <div style="${MOTTO};font-size:18px;margin-top:4px">Coffea atypica</div></div>`;
 }
 
-// The small version, as a colophon at the foot of a page
-export function colophon() {
-  return `<div class="colophon" style="display:flex;align-items:center;justify-content:center;gap:10px;padding:28px 16px 8px;opacity:.8">
-    ${sprig(64)}<div style="text-align:left"><div style="font-family:var(--cond);font-weight:600;font-size:20px;line-height:1">SL8</div>
-    <div style="${MOTTO};font-size:14px">Coffea atypica</div></div></div>`;
-}
-
-// Start screen: the full emblem welcomes a new user; once there are recipes, a colophon closes the list
-export function decorateHome(el) {
-  const welcome = el.querySelector('.empty');
-  if (welcome) welcome.insertAdjacentHTML('afterbegin', emblem());
-  else el.insertAdjacentHTML('beforeend', colophon());
+// The masthead: a small sprig beside the name and motto. It scrolls away; the page's own top bar stays.
+export function masthead() {
+  const head = document.createElement('a');
+  head.className = 'masthead';
+  head.href = '#/brew';
+  head.setAttribute('aria-label', 'Considra, Coffea atypica. Go to recipes');
+  head.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;color:var(--ink);text-decoration:none';
+  head.innerHTML = `${sprig(76)}<span style="display:flex;flex-direction:column;gap:2px;text-align:left">
+    <span style="${NAME};font-size:24px">Considra</span><span style="${MOTTO};font-size:14px;line-height:1.1">Coffea atypica</span></span>`;
+  return head;
 }
