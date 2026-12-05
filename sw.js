@@ -1,10 +1,11 @@
-// Offline cache for Coffea. Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'coffea-1.7.0';
+// Offline cache for SL8. Bump VERSION whenever any file changes so phones pick up the update.
+// The fonts cache keeps its old name on purpose, so fonts stay available offline across updates.
+const VERSION = 'sl8-1.8.0';
 const FONTS = 'coffea-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',
-  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js', './js/glyphs.js', './js/research.js',
+  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js', './js/glyphs.js', './js/research.js', './js/emblem.js',
 ];
 
 self.addEventListener('install', (e) => {

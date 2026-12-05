@@ -4,8 +4,9 @@ import { esc, topbar, toast, hooks } from './ui.js';
 import { CAT } from './lexicon.js';
 import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
+import { emblem } from './emblem.js';
 
-export const VERSION = '1.7.0';
+export const VERSION = '1.8.0';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {
@@ -34,7 +35,7 @@ export function view(el) {
     <p class="hint" data-live="persist"></p>
 
     ${standalone ? '' : `<h2>Install on your phone</h2>
-    <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. Coffea then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
+    <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. SL8 then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
 
     <h2>Research data</h2>
     <p>A first look at an anonymised format for an open coffee dataset. Nothing is sent anywhere: the file stays with you.</p>
@@ -53,7 +54,8 @@ export function view(el) {
     ${db.customNotes.length ? `<ul class="rows compact">${db.customNotes.map((n) => `<li><div class="row"><div class="row-main"><span class="row-title">${famIcon(n.cat, 'fi sm')} ${esc(n.label)}</span><span class="row-sub">${esc(CAT[n.cat]?.label || '')}</span></div><button type="button" class="icon-btn" data-act="del-note" data-id="${esc(n.id)}" aria-label="Delete ${esc(n.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></li>`).join('')}</ul>` : '<p class="hint">Descriptors you add while tasting show up here.</p>'}
 
     <h2>About</h2>
-    <p class="hint">Coffea ${VERSION} (called Bloom until 1.4). Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
+    ${emblem()}
+    <p class="hint">SL8 ${VERSION}. The name nods to the Kenyan SL varieties; <i>Coffea atypica</i> is a species that exists only in this app. Called Bloom until 1.4, then Coffea until 1.7. Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
   </div>`;
   const rs = researchSummary();
   el.querySelector('[data-live=research]').textContent = rs.shareable ? `${rs.shareable} tasting${rs.shareable > 1 ? 's' : ''} can go in the file${rs.examples ? `; ${rs.examples} example tasting${rs.examples > 1 ? 's are' : ' is'} left out` : ''}${rs.other ? `; ${rs.other} without notes or scores ${rs.other > 1 ? 'are' : 'is'} skipped` : ''}.` : 'No tastings to include yet. Tastings with flavour notes or scores go in the file; example data never does.';
@@ -70,12 +72,12 @@ export function view(el) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     const day = new Date().toISOString().slice(0, 10);
-    if (a === 'export') saveFile(`coffea-backup-${day}.json`, exportJSON(), 'application/json', 'Coffea backup', 'Backup downloaded');
+    if (a === 'export') saveFile(`sl8-backup-${day}.json`, exportJSON(), 'application/json', 'SL8 backup', 'Backup downloaded');
     if (a === 'research-json' || a === 'research-csv') {
       const recs = await researchRecords();
       if (!recs.length) return toast('No tastings to include yet');
-      if (a === 'research-json') saveFile(`coffea-research-${day}.json`, toJSON(recs), 'application/json', 'Coffea research data', 'Research file downloaded');
-      else saveFile(`coffea-research-${day}.csv`, toCSV(recs), 'text/csv', 'Coffea research data', 'Table downloaded');
+      if (a === 'research-json') saveFile(`sl8-research-${day}.json`, toJSON(recs), 'application/json', 'SL8 research data', 'Research file downloaded');
+      else saveFile(`sl8-research-${day}.csv`, toCSV(recs), 'text/csv', 'SL8 research data', 'Table downloaded');
     }
     if (a === 'import') file.click();
     if (a === 'del-note') { remove('customNotes', b.dataset.id); hooks.rerender(); }
