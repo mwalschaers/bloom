@@ -1,7 +1,7 @@
 // Coffees (beans): list, detail with flavour fingerprint, editor.
 import { db, get, upsert, remove } from './store.js';
-import { esc, num, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, daysBetween, today } from './ui.js';
-import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall, recipeName } from './model.js';
+import { esc, num, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, today } from './ui.js';
+import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall, recipeName, restFor } from './model.js';
 import { fingerprintBlock, profileBlock } from './analysis.js';
 import { notFound } from './brew.js';
 import { datalists } from './catalog.js';
@@ -17,10 +17,10 @@ export function list(el, params = {}) {
   ${bs.length ? `<ul class="rows">${bs.map((b) => {
     const ts = tastingsFor('beanId', b.id);
     const sc = avg(ts.map(tastingScore).filter((x) => x != null));
-    const days = b.roastDate ? daysBetween(b.roastDate, today()) : null;
+    const rs = restFor(b, today());
     return `<li><a class="row" href="#/beans/${b.id}">${flavourRing(cupFamilies({ notes: ts.flatMap((x) => x.notes || []) }, db.customNotes), { size: 40, stroke: 6 })}<div class="row-main"><span class="row-title">${esc(b.name || 'Unnamed coffee')}</span>
       <span class="row-meta">${[b.roaster, b.origin, b.process].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('')}</span>
-      <span class="row-sub">${[days != null ? `${days} days off roast` : '', ts.length ? `${ts.length} tasting${ts.length > 1 ? 's' : ''}` : 'Not tasted yet'].filter(Boolean).join(', ')}</span></div>
+      <span class="row-sub">${[rs ? restLine(rs) : '', ts.length ? `${ts.length} tasting${ts.length > 1 ? 's' : ''}` : 'Not tasted yet'].filter(Boolean).join(', ')}</span></div>
       <div class="row-side score">${sc != null ? sc.toFixed(1) : ''}</div></a></li>`;
   }).join('')}</ul>` : empty(showArchived ? 'Nothing finished yet.' : 'Add the coffees you’re brewing: roaster, origin, process and roast date. Tastings link back here so you can compare them.', showArchived ? '' : '<a class="btn primary" href="#/beans/new">New coffee</a>')}
   ${!showArchived && nArch ? `<div class="pad"><a class="link" href="#/beans?archived=1">Finished coffees (${nArch})</a></div>` : ''}`;
@@ -32,18 +32,20 @@ export function detail(el, id) {
   const ts = tastingsFor('beanId', b.id);
   const scores = ts.map(tastingScore).filter((x) => x != null);
   const best = [...ts].filter((t) => tastingScore(t) != null || tastingOverall(t)).sort((x, y) => (tastingScore(y) ?? tastingOverall(y) * 11) - (tastingScore(x) ?? tastingOverall(x) * 11))[0];
-  const days = b.roastDate ? daysBetween(b.roastDate, today()) : null;
+  const rs = restFor(b, today());
   const recipes = db.recipes.filter((r) => r.beanId === b.id);
   el.innerHTML = `${topbar(b.name || 'Coffee', { back: '#/beans', actions: `<a class="btn" href="#/beans/${b.id}/edit">Edit</a>` })}
   <div class="pad">
     ${b.roaster ? `<p class="lede">${esc(b.roaster)}</p>` : ''}
-    ${readout([[ts.length, ts.length === 1 ? 'tasting' : 'tastings'], scores.length ? [avg(scores).toFixed(1), 'average score'] : null, days != null ? [days, 'days off roast'] : null])}
+    ${readout([[ts.length, ts.length === 1 ? 'tasting' : 'tastings'], scores.length ? [avg(scores).toFixed(1), 'average score'] : null, rs ? [rs.rest, rs.frozen ? 'days rest' : 'days off roast'] : null])}
     <div class="actions-row"><a class="btn primary big" href="#/taste/new?bean=${b.id}">Log a tasting</a><a class="btn big" href="#/brew/new?bean=${b.id}">New recipe</a></div>
     <dl class="facts">
       ${fact('Origin', [b.origin, b.region].filter(Boolean).join(', '))}
       ${fact('Producer', b.producer)}${fact('Variety', b.variety)}${fact('Process', b.process)}
       ${fact('Altitude', b.altitude ? `${b.altitude} m` : '')}${fact('Roast', b.roastLevel)}
       ${fact('Roasted', b.roastDate ? fmtDate(b.roastDate) : '')}
+      ${fact('Frozen', b.frozenDate ? `${fmtDate(b.frozenDate)}${b.roastDate && b.frozenDate >= b.roastDate ? `, ${plural(restFor(b, b.frozenDate).off, 'day')} after roasting` : ''}` : '')}
+      ${fact('Thawed', b.thawDate ? fmtDate(b.thawDate) : '')}
       ${fact('Roaster’s notes', b.roasterNotes)}
     </dl>
     ${b.notes ? `<p class="notes">${esc(b.notes)}</p>` : ''}
@@ -61,11 +63,14 @@ export function detail(el, id) {
   });
 }
 const fact = (k, v) => (v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '');
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+// "12 days off roast", or for frozen coffee "8 days rest (in the freezer)"
+const restLine = (rs) => (!rs.frozen ? `${plural(rs.off, 'day')} off roast` : `${plural(rs.rest, 'day')} rest (${rs.inFreezer ? 'in the freezer' : 'thawed'})`);
 
 export function edit(el, id) {
   const orig = id ? get('beans', id) : null;
   if (id && !orig) return notFound(el);
-  const d = orig ? clone(orig) : { roaster: '', name: '', origin: '', region: '', producer: '', variety: '', process: '', altitude: null, roastLevel: '', roastDate: '', roasterNotes: '', notes: '' };
+  const d = orig ? clone(orig) : { roaster: '', name: '', origin: '', region: '', producer: '', variety: '', process: '', altitude: null, roastLevel: '', roastDate: '', frozenDate: '', thawDate: '', roasterNotes: '', notes: '' };
   el.innerHTML = `${topbar(orig ? 'Edit coffee' : 'New coffee', { back: orig ? `#/beans/${orig.id}` : '#/beans', actions: '<button type="button" class="btn primary" data-act="save">Save</button>' })}
   <form class="pad form" onsubmit="return false">
     <div class="grid2">${field('Roaster', input('roaster', d.roaster, { placeholder: 'e.g. Coutume' }))}${field('Coffee', input('name', d.name, { placeholder: 'e.g. Kiamabara AA' }))}</div>
@@ -73,6 +78,8 @@ export function edit(el, id) {
     <div class="grid2">${field('Producer or station', input('producer', d.producer))}${field('Variety', input('variety', d.variety, { placeholder: 'e.g. SL28, SL34' }))}</div>
     <div class="grid2">${field('Process', select('process', d.process, [['', '–'], ...PROCESSES.map((p) => [p, p])]))}${field('Altitude', input('altitude', d.altitude, { type: 'number', unit: 'm' }))}</div>
     <div class="grid2">${field('Roast', select('roastLevel', d.roastLevel, [['', '–'], ...ROASTS.map((p) => [p, p])]))}${field('Roast date', input('roastDate', d.roastDate, { type: 'date' }))}</div>
+    <div class="grid2">${field('Frozen on', input('frozenDate', d.frozenDate, { type: 'date' }))}${field('Thawed on', input('thawDate', d.thawDate, { type: 'date' }))}</div>
+    <p class="hint">Frozen coffee barely ages, so days in the freezer don’t count towards its rest. Leave <b>Thawed on</b> empty if you take out one dose at a time.</p>
     ${field('Roaster’s tasting notes', input('roasterNotes', d.roasterNotes, { placeholder: 'What the bag says' }))}
     ${field('Notes', textarea('notes', d.notes, 'Price, where you bought it, anything else'))}
   </form>`;
@@ -83,6 +90,9 @@ export function edit(el, id) {
   el.addEventListener('click', (e) => {
     if (e.target.closest('[data-act]')?.dataset.act !== 'save') return;
     if (!d.name && !d.roaster) return toast('Give the coffee a name or a roaster');
+    if (d.thawDate && !d.frozenDate) return toast('Add the date you froze it, or clear the thaw date');
+    if (d.frozenDate && d.thawDate && d.thawDate < d.frozenDate) return toast('The thaw date is before the freezing date');
+    if (d.roastDate && d.frozenDate && d.frozenDate < d.roastDate) return toast('The freezing date is before the roast date');
     const s = upsert('beans', d); toast('Coffee saved'); go(`#/beans/${s.id}`);
   });
 }

@@ -5,9 +5,9 @@ import { NOTES, CVA, cvaScore, noteInfo } from './lexicon.js';
 import { IONS, SALTS } from './chem.js';
 import { composeWater, effective } from './water.js';
 import { bottled } from './catalog.js';
-import { extractionYield, daysOffRoast, recipeWater } from './model.js';
+import { extractionYield, daysOffRoast, restInfo, recipeWater } from './model.js';
 
-export const SCHEMA = 'coffea-research/0.1';
+export const SCHEMA = 'coffea-research/0.2';
 
 // Identity on this phone: a random contributor ID, and a secret used to derive record IDs.
 // Neither is linked to a name; both travel with backups so IDs stay stable on a new phone.
@@ -64,6 +64,7 @@ async function record(t, contributor, secret) {
   });
   const scores = Object.fromEntries(CVA.map(([k]) => [k, t.scores?.[k] >= 1 ? t.scores[k] : null]));
   const it = t.intensity || {};
+  const rs = restInfo(t);
   return {
     schema: SCHEMA,
     record_id: await hashId(secret, t.id),
@@ -73,6 +74,7 @@ async function record(t, contributor, secret) {
       roaster: label(bean.roaster), country: label(bean.origin), region: label(bean.region), producer: label(bean.producer),
       variety: label(bean.variety), process: label(bean.process), roast_level: label(bean.roastLevel),
       altitude_m: num(bean.altitude, 0), days_off_roast: daysOffRoast(t),
+      rest_days: rs?.rest ?? null, frozen: rs ? rs.frozen : null, days_frozen: rs?.frozen ? rs.frozenDays : null,
     } : null,
     brew: {
       method: label(r?.method), dose_g: dose, water_g: water, ratio: dose && water ? num(water / dose, 2) : num(r?.ratio, 2),
@@ -113,7 +115,7 @@ export function toJSON(records) {
 export function toCSV(records) {
   const cols = [
     ['record_id', (r) => r.record_id], ['contributor_id', (r) => r.contributor_id], ['month', (r) => r.month],
-    ...['roaster', 'country', 'region', 'producer', 'variety', 'process', 'roast_level', 'altitude_m', 'days_off_roast'].map((k) => [`coffee_${k}`, (r) => r.coffee?.[k]]),
+    ...['roaster', 'country', 'region', 'producer', 'variety', 'process', 'roast_level', 'altitude_m', 'days_off_roast', 'rest_days', 'frozen', 'days_frozen'].map((k) => [`coffee_${k}`, (r) => r.coffee?.[k]]),
     ...['method', 'dose_g', 'water_g', 'ratio', 'temp_c', 'grinder', 'grind', 'filter', 'brew_time_s', 'beverage_g', 'tds_pct', 'ey_pct'].map((k) => [k, (r) => r.brew[k]]),
     ['pours', (r) => r.brew.pours.map((p) => `${p.t_s}:${p.to_g}`).join(';')],
     ['water_base', (r) => r.water?.base], ['water_base_share_pct', (r) => r.water?.base_share_pct], ['water_mode', (r) => r.water?.mode],
