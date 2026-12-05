@@ -6,7 +6,7 @@ import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.9.0';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {
@@ -35,7 +35,7 @@ export function view(el) {
     <p class="hint" data-live="persist"></p>
 
     ${standalone ? '' : `<h2>Install on your phone</h2>
-    <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. SL8 then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
+    <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. Considra then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
 
     <h2>Research data</h2>
     <p>A first look at an anonymised format for an open coffee dataset. Nothing is sent anywhere: the file stays with you.</p>
@@ -55,7 +55,7 @@ export function view(el) {
 
     <h2>About</h2>
     ${emblem()}
-    <p class="hint">SL8 ${VERSION}. The name nods to the Kenyan SL varieties; <i>Coffea atypica</i> is a species that exists only in this app. Called Bloom until 1.4, then Coffea until 1.7. Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
+    <p class="hint">Considra ${VERSION}. The name hides Sidra, a coffee variety from Ecuador, inside the habit of considering each cup; <i>Coffea atypica</i> is a species that exists only in this app. Called Bloom until 1.4, Coffea until 1.7 and SL8 in 1.8. Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
   </div>`;
   const rs = researchSummary();
   el.querySelector('[data-live=research]').textContent = rs.shareable ? `${rs.shareable} tasting${rs.shareable > 1 ? 's' : ''} can go in the file${rs.examples ? `; ${rs.examples} example tasting${rs.examples > 1 ? 's are' : ' is'} left out` : ''}${rs.other ? `; ${rs.other} without notes or scores ${rs.other > 1 ? 'are' : 'is'} skipped` : ''}.` : 'No tastings to include yet. Tastings with flavour notes or scores go in the file; example data never does.';
@@ -72,12 +72,12 @@ export function view(el) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     const day = new Date().toISOString().slice(0, 10);
-    if (a === 'export') saveFile(`sl8-backup-${day}.json`, exportJSON(), 'application/json', 'SL8 backup', 'Backup downloaded');
+    if (a === 'export') saveFile(`considra-backup-${day}.json`, exportJSON(), 'application/json', 'Considra backup', 'Backup downloaded');
     if (a === 'research-json' || a === 'research-csv') {
       const recs = await researchRecords();
       if (!recs.length) return toast('No tastings to include yet');
-      if (a === 'research-json') saveFile(`sl8-research-${day}.json`, toJSON(recs), 'application/json', 'SL8 research data', 'Research file downloaded');
-      else saveFile(`sl8-research-${day}.csv`, toCSV(recs), 'text/csv', 'SL8 research data', 'Table downloaded');
+      if (a === 'research-json') saveFile(`considra-research-${day}.json`, toJSON(recs), 'application/json', 'Considra research data', 'Research file downloaded');
+      else saveFile(`considra-research-${day}.csv`, toCSV(recs), 'text/csv', 'Considra research data', 'Table downloaded');
     }
     if (a === 'import') file.click();
     if (a === 'del-note') { remove('customNotes', b.dataset.id); hooks.rerender(); }
