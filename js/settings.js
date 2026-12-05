@@ -4,7 +4,7 @@ import { esc, topbar, toast, hooks } from './ui.js';
 import { CAT } from './lexicon.js';
 import { famIcon } from './glyphs.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.5.1';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
