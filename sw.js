@@ -1,6 +1,6 @@
-// Offline cache for SL8. Bump VERSION whenever any file changes so phones pick up the update.
+// Offline cache for Considra. Bump VERSION whenever any file changes so phones pick up the update.
 // The fonts cache keeps its old name on purpose, so fonts stay available offline across updates.
-const VERSION = 'sl8-1.8.0';
+const VERSION = 'considra-1.9.0';
 const FONTS = 'coffea-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
