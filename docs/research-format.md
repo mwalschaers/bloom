@@ -1,13 +1,13 @@
-# Coffea research data: format 0.2
+# SL8 research data: format 0.2
 
-This describes the anonymised file that Coffea exports under Settings → Research data. It is the format a future open dataset of home-brewed coffee would use: each record links a cup's sensory description to its recipe and to the mineral composition of its brew water.
+This describes the anonymised file that the SL8 app exports under Settings → Research data. It is the format a future open dataset of home-brewed coffee would use: each record links a cup's sensory description to its recipe and to the mineral composition of its brew water.
 
 Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoever exports it.
 
 ## Files
 
-- **JSON** (`coffea-research-YYYY-MM-DD.json`): an object with `schema` (`coffea-research/0.2`), `exported` (year and month), `licence_suggested` and `records`, a list with one record per tasting. This is the reference format.
-- **CSV** (`coffea-research-YYYY-MM-DD.csv`): the same records as a flat table, one row per tasting. Lists are joined with `;`. Empty cells mean "not recorded".
+- **JSON** (`sl8-research-YYYY-MM-DD.json`): an object with `schema` (`sl8-research/0.2`), `exported` (year and month), `licence_suggested` and `records`, a list with one record per tasting. This is the reference format.
+- **CSV** (`sl8-research-YYYY-MM-DD.csv`): the same records as a flat table, one row per tasting. Lists are joined with `;`. Empty cells mean "not recorded".
 
 ## Privacy by design
 
@@ -15,7 +15,7 @@ Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoeve
 - **No free text.** Comments, "as it cooled" notes, coffee notes, the roaster's tasting notes, and the names given to coffees, recipes and waters are never exported. Own flavour descriptors are exported only as their family (`id: "custom"`).
 - **No exact times.** Only the year and month of a tasting (`month`). Roast freshness is given as day counts, not as dates.
 - **No device or account data.**
-- **Pseudonymous IDs.** `contributor_id` is a random identifier created once on the phone. `record_id` is a hash of a secret kept on the phone and the tasting, so it is stable across exports but cannot be traced back. The app's internal IDs, which encode a timestamp, are never exported. Both values travel with Coffea backups, so they stay the same on a new phone.
+- **Pseudonymous IDs.** `contributor_id` is a random identifier created once on the phone. `record_id` is a hash of a secret kept on the phone and the tasting, so it is stable across exports but cannot be traced back. The app's internal IDs, which encode a timestamp, are never exported. Both values travel with the app's backups, so they stay the same on a new phone.
 - **Example data is never exported**, and tastings without flavour notes, scores or extraction feel are skipped.
 - **User-entered labels** that describe the coffee and equipment (roaster, origin, region, producer, variety, grinder, grind, filter) are kept, trimmed to 60 characters. They describe products, not people, but they are typed by hand: check them before publishing a combined dataset.
 
@@ -25,7 +25,7 @@ Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoeve
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema` | string | Always `coffea-research/0.2` for this version. |
+| `schema` | string | Always `sl8-research/0.2` for this version. |
 | `record_id` | string | 24 hex characters; stable, anonymous ID of the tasting. |
 | `contributor_id` | string | Random ID of the contributing phone (UUID). Lets analyses separate taster effects from coffee and water effects. |
 | `month` | string | `YYYY-MM` of the tasting. |
@@ -122,5 +122,5 @@ Suggested: CC0 1.0 (no rights reserved), so the data can be reused without condi
 
 ## Changes
 
-- **0.2** (December 2026): added `rest_days`, `frozen` and `days_frozen` to `coffee`; day counts now use calendar days, ignoring the time of day.
+- **0.2** (December 2026): the identifier changed from `coffea-research` to `sl8-research` with the app's new name, fields unchanged. Added `rest_days`, `frozen` and `days_frozen` to `coffee`; day counts now use calendar days, ignoring the time of day.
 - **0.1** (December 2026): first draft.

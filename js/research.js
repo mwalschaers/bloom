@@ -7,7 +7,7 @@ import { composeWater, effective } from './water.js';
 import { bottled } from './catalog.js';
 import { extractionYield, daysOffRoast, restInfo, recipeWater } from './model.js';
 
-export const SCHEMA = 'coffea-research/0.2';
+export const SCHEMA = 'sl8-research/0.2';
 
 // Identity on this phone: a random contributor ID, and a secret used to derive record IDs.
 // Neither is linked to a name; both travel with backups so IDs stay stable on a new phone.
