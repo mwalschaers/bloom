@@ -54,7 +54,7 @@ function render({ keepScroll = false } = {}) {
   if (top) addGear(el);
   document.querySelectorAll('#tabs a').forEach((a) => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const title = el.querySelector('h1')?.textContent;
-  document.title = title ? `${title} – Bloom` : 'Bloom';
+  document.title = title ? `${title} – Coffea` : 'Coffea';
   window.scrollTo(0, keepScroll || path === lastPath ? y : 0);
   lastPath = path;
 }
@@ -82,7 +82,7 @@ render();
 // Offline support and updates
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    const ask = (w) => toast('A new version of Bloom is ready', { label: 'Update', run: () => w.postMessage('skip-waiting') });
+    const ask = (w) => toast('A new version of Coffea is ready', { label: 'Update', run: () => w.postMessage('skip-waiting') });
     if (reg.waiting && navigator.serviceWorker.controller) ask(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;

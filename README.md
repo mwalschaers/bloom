@@ -1,4 +1,6 @@
-# Bloom
+# Coffea
+
+(Called Bloom until version 1.4.)
 
 A small installable web app (PWA) for pour-over coffee: brew recipes with a pour timer, brew-water chemistry, and a detailed tasting log with charts.
 

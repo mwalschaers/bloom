@@ -1,6 +1,6 @@
-// Offline cache for Bloom. Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'bloom-1.4.0';
-const FONTS = 'bloom-fonts';
+// Offline cache for Coffea. Bump VERSION whenever any file changes so phones pick up the update.
+const VERSION = 'coffea-1.5.0';
+const FONTS = 'coffea-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',

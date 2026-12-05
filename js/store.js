@@ -64,13 +64,13 @@ export function remove(col, id) {
 export function setSetting(k, v) { db.settings[k] = v; save(); }
 
 export function exportJSON() {
-  return JSON.stringify({ app: 'Bloom', exportedAt: new Date().toISOString(), ...db }, null, 2);
+  return JSON.stringify({ app: 'Coffea', exportedAt: new Date().toISOString(), ...db }, null, 2);
 }
 
 // Merge keeps everything you have and adds or updates items from the file by id.
 export function importJSON(text, mode = 'merge') {
   const data = JSON.parse(text);
-  if (!data || !Array.isArray(data.tastings) || !Array.isArray(data.recipes)) throw new Error('This file is not a Bloom backup.');
+  if (!data || !Array.isArray(data.tastings) || !Array.isArray(data.recipes)) throw new Error('This file is not a Coffea backup.');
   if (mode === 'replace') {
     db = { ...empty(), ...data };
     delete db.app; delete db.exportedAt;
