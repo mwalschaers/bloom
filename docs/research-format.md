@@ -1,19 +1,19 @@
-# Coffea research data: format 0.1
+# Coffea research data: format 0.2
 
 This describes the anonymised file that Coffea exports under Settings → Research data. It is the format a future open dataset of home-brewed coffee would use: each record links a cup's sensory description to its recipe and to the mineral composition of its brew water.
 
-Version 0.1 is a draft. Nothing is sent anywhere yet; the file stays with whoever exports it.
+Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoever exports it.
 
 ## Files
 
-- **JSON** (`coffea-research-YYYY-MM-DD.json`): an object with `schema` (`coffea-research/0.1`), `exported` (year and month), `licence_suggested` and `records`, a list with one record per tasting. This is the reference format.
+- **JSON** (`coffea-research-YYYY-MM-DD.json`): an object with `schema` (`coffea-research/0.2`), `exported` (year and month), `licence_suggested` and `records`, a list with one record per tasting. This is the reference format.
 - **CSV** (`coffea-research-YYYY-MM-DD.csv`): the same records as a flat table, one row per tasting. Lists are joined with `;`. Empty cells mean "not recorded".
 
 ## Privacy by design
 
 - **Opt-in.** A file is only made when its owner taps Export.
 - **No free text.** Comments, "as it cooled" notes, coffee notes, the roaster's tasting notes, and the names given to coffees, recipes and waters are never exported. Own flavour descriptors are exported only as their family (`id: "custom"`).
-- **No exact times.** Only the year and month of a tasting (`month`). Roast freshness is given as days off roast, not as a date.
+- **No exact times.** Only the year and month of a tasting (`month`). Roast freshness is given as day counts, not as dates.
 - **No device or account data.**
 - **Pseudonymous IDs.** `contributor_id` is a random identifier created once on the phone. `record_id` is a hash of a secret kept on the phone and the tasting, so it is stable across exports but cannot be traced back. The app's internal IDs, which encode a timestamp, are never exported. Both values travel with Coffea backups, so they stay the same on a new phone.
 - **Example data is never exported**, and tastings without flavour notes, scores or extraction feel are skipped.
@@ -25,7 +25,7 @@ Version 0.1 is a draft. Nothing is sent anywhere yet; the file stays with whoeve
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `schema` | string | Always `coffea-research/0.1` for this version. |
+| `schema` | string | Always `coffea-research/0.2` for this version. |
 | `record_id` | string | 24 hex characters; stable, anonymous ID of the tasting. |
 | `contributor_id` | string | Random ID of the contributing phone (UUID). Lets analyses separate taster effects from coffee and water effects. |
 | `month` | string | `YYYY-MM` of the tasting. |
@@ -46,7 +46,10 @@ Version 0.1 is a draft. Nothing is sent anywhere yet; the file stays with whoeve
 | `process` | string or null | One of Washed, Natural, Honey, Anaerobic, Carbonic maceration, Wet-hulled, Co-fermented, Experimental, Other. |
 | `roast_level` | string or null | One of Ultra-light, Light, Medium-light, Medium, Medium-dark, Dark. |
 | `altitude_m` | number or null | Growing altitude in metres. |
-| `days_off_roast` | integer or null | Days between the roast date and the tasting. |
+| `days_off_roast` | integer or null | Calendar days between the roast date and the tasting, freezer time included. |
+| `rest_days` | integer or null | Days the coffee has aged: days off roast minus the days it spent frozen. For a dose taken from the freezer, the days between roasting and freezing, plus the days since thawing if the whole bag was thawed. Equal to `days_off_roast` for coffee that was never frozen. |
+| `frozen` | boolean or null | True if this dose had been frozen (the coffee has a freezing date on or before the tasting, and the taster did not mark the dose as never frozen). Null when the roast date is unknown. |
+| `days_frozen` | integer or null | Days between freezing and thawing, or between freezing and the tasting for a dose taken straight from the freezer. Null if not frozen. |
 
 ### `brew`
 
@@ -103,13 +106,14 @@ Descriptor IDs are lower-case slugs of the English names, e.g. `blackcurrant`, `
 
 ## CSV columns
 
-`record_id`, `contributor_id`, `month`; `coffee_roaster`, `coffee_country`, `coffee_region`, `coffee_producer`, `coffee_variety`, `coffee_process`, `coffee_roast_level`, `coffee_altitude_m`, `coffee_days_off_roast`; `method`, `dose_g`, `water_g`, `ratio`, `temp_c`, `grinder`, `grind`, `filter`, `brew_time_s`, `beverage_g`, `tds_pct`, `ey_pct`, `pours` (`t_s:to_g;…`); `water_base`, `water_base_share_pct`, `water_mode`, `water_salts_mg_per_l` (`salt:mg_per_l;…`), `Ca_mg_per_l` … `Cl_mg_per_l`, `gh_ppm_caco3`, `kh_ppm_caco3`; `notes` (`id:intensity:phase+phase;…`), `note_families`; `intensity_acidity`, `intensity_sweetness`, `intensity_body`, `intensity_bitterness`; `acidity_kind`, `acidity_character`, `mouthfeel`, `finish_length`, `finish`; `extraction_feel`, `strength_feel`; `cva_fragrance` … `cva_overall`, `cva_score`.
+`record_id`, `contributor_id`, `month`; `coffee_roaster`, `coffee_country`, `coffee_region`, `coffee_producer`, `coffee_variety`, `coffee_process`, `coffee_roast_level`, `coffee_altitude_m`, `coffee_days_off_roast`, `coffee_rest_days`, `coffee_frozen`, `coffee_days_frozen`; `method`, `dose_g`, `water_g`, `ratio`, `temp_c`, `grinder`, `grind`, `filter`, `brew_time_s`, `beverage_g`, `tds_pct`, `ey_pct`, `pours` (`t_s:to_g;…`); `water_base`, `water_base_share_pct`, `water_mode`, `water_salts_mg_per_l` (`salt:mg_per_l;…`), `Ca_mg_per_l` … `Cl_mg_per_l`, `gh_ppm_caco3`, `kh_ppm_caco3`; `notes` (`id:intensity:phase+phase;…`), `note_families`; `intensity_acidity`, `intensity_sweetness`, `intensity_body`, `intensity_bitterness`; `acidity_kind`, `acidity_character`, `mouthfeel`, `finish_length`, `finish`; `extraction_feel`, `strength_feel`; `cva_fragrance` … `cva_overall`, `cva_score`.
 
 ## Things to keep in mind when analysing
 
 - **Scores measure liking.** CVA affective scores record how much a taster liked each attribute, not an objective quality, so they are best compared within a contributor. Descriptive data (notes, intensities, structure) compares better across people.
 - **Water is calculated, not measured** (see above). Bottled-water values come from the bottle labels.
 - **Grind settings** depend on the grinder and its calibration.
+- **Freshness:** use `rest_days` rather than `days_off_roast` for staling and degassing effects, since many home brewers freeze their coffee. Freezing and thawing dates are entered by hand and can be missing.
 - **Self-selected tasters and coffees.** Contributors are home brewers who chose to share; their coffees lean towards light-roasted specialty coffee.
 
 ## Licence
@@ -118,4 +122,5 @@ Suggested: CC0 1.0 (no rights reserved), so the data can be reused without condi
 
 ## Changes
 
+- **0.2** (December 2026): added `rest_days`, `frozen` and `days_frozen` to `coffee`; day counts now use calendar days, ignoring the time of day.
 - **0.1** (December 2026): first draft.

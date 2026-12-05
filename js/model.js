@@ -33,10 +33,27 @@ export function extractionYield(t) {
   return (b.tds * b.beverage) / b.dose;
 }
 
+// Whole calendar days between two dates (times are ignored)
+const days = (a, b) => daysBetween(a.slice(0, 10), b.slice(0, 10));
+
 export function daysOffRoast(t) {
   const bean = get('beans', t?.beanId);
-  return bean?.roastDate ? daysBetween(bean.roastDate, t.date) : null;
+  return bean?.roastDate && t?.date ? days(bean.roastDate, t.date) : null;
 }
+
+// Rest: how long the coffee has aged since roasting. Frozen coffee barely ages, so freezer days don't count.
+// A dose taken from the freezer has rested the days before freezing, plus the days since thawing if the
+// whole bag was thawed. Returns { off, rest, frozen, frozenDays, before, after } or null.
+export function restFor(bean, date, fromFreezer = true) {
+  if (!bean?.roastDate || !date) return null;
+  const day = date.slice(0, 10), off = days(bean.roastDate, day);
+  if (!(bean.frozenDate && day >= bean.frozenDate && fromFreezer)) return { off, rest: off, frozen: false, frozenDays: 0 };
+  const thawed = bean.thawDate && day >= bean.thawDate ? bean.thawDate : null;
+  const before = Math.max(0, days(bean.roastDate, bean.frozenDate)), after = thawed ? days(thawed, day) : 0;
+  return { off, rest: before + after, frozen: true, frozenDays: days(bean.frozenDate, thawed || day), before, after, inFreezer: !thawed };
+}
+export const restInfo = (t) => restFor(get('beans', t?.beanId), t?.date, t?.fromFreezer !== false);
+export const restDays = (t) => restInfo(t)?.rest ?? null;
 
 export function waterFor(t) {
   const w = get('waters', t?.waterId);
