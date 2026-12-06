@@ -162,6 +162,7 @@ export function list(el) {
       <span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(c.sum)} mg/L minerals</span></span>
       <span class="row-sub">${esc(subline(w, c))}</span></div></a></li>`).join('')}</ul>`
       : empty('Build brew water from distilled water and a few salts. Pick a target hardness and alkalinity and the app works out the grams, or enter the salts you already use.', '<a class="btn primary" href="#/water/new">New water</a>')}
+    <ul class="rows compact"><li><a class="row" href="#/water/info"><div class="row-main"><span class="row-title">Safe water</span><span class="row-sub">Food-grade salts and where to buy them; keeping low-mineral water fresh</span></div></a></li></ul>
     <h2>Bottled waters</h2>
     <p class="hint">Label values. Tap one to brew with it as it comes, or choose it as the starting water in a recipe and add minerals.</p>
     <ul class="rows compact">${BOTTLED.map((b) => { const c = compose({ mode: 'salts', base: { kind: 'label', fraction: 100, ions: b.ions }, salts: [] }); return `<li><button type="button" class="row" data-act="use-bottled" data-id="${b.id}" style="width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="row-main"><span class="row-title">${esc(b.name)}</span><span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(b.tds)} mg/L dry residue</span></span><span class="row-sub">${esc(b.origin)}</span></div></button></li>`; }).join('')}</ul>
@@ -204,6 +205,47 @@ export function list(el) {
   });
 }
 
+// Safe water: food-grade salts, a drinkable base, and keeping low-mineral water clean.
+const SAFE_SALTS = [
+  ['Epsom salt', 'magnesium sulfate, E518', 'Pharmacies sell it for internal use. Skip bath salts: many are scented or marked “do not ingest”.'],
+  ['Baking soda', 'sodium bicarbonate, E500', 'The food-grade box from the baking aisle (alimentaire). Not the cleaning grade (technique or ménager), not washing soda (sodium carbonate, cristaux de soude), which irritates skin and eyes, and not baking powder.'],
+  ['Potassium bicarbonate', 'E501', 'Beer- and wine-making shops sell it food grade.'],
+  ['Calcium chloride', 'E509', 'Beer- and cheese-making suppliers. Never de-icing salt or the crystals from a moisture absorber. The anhydrous form gets hot as it dissolves, so add it to the water slowly.'],
+  ['Magnesium chloride', 'E511', 'Pharmacies sell it in 20 g sachets. Unrefined nigari also holds other sea salts, so the app’s numbers would be off with it.'],
+  ['Gypsum', 'calcium sulfate, E516', 'Beer-making shops (brewing salts) or tofu suppliers. Never plaster or garden gypsum.'],
+];
+const SAFE_SOURCES = [
+  ['WHO: boiling water', 'https://www.who.int/publications/i/item/WHO-FWC-WSH-15.02'],
+  ['Barista Hustle: DIY water recipes', 'https://www.baristahustle.com/blog/diy-water-recipes-redux/'],
+  ['Third Wave Water: storing mixed water', 'https://support.thirdwavewater.com/en-US/how-do-i-store-my-third-wave-water-after-it-has-been-mixed-76618'],
+];
+
+export function info(el) {
+  const ext = (label, href) => `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  el.innerHTML = `${topbar('Safe water', { back: '#/water' })}
+  <div class="pad">
+    <p>Home-made brew water is as safe as tap water when two things hold: every ingredient is sold to be eaten, and the water stays clean until you brew with it.</p>
+    <h2>Use food-grade salts only</h2>
+    <p class="warn">Buy salts sold to be eaten: marked food grade (<i>alimentaire</i>), carrying their E number, or sold in a pharmacy for internal use. The same chemicals sold for cleaning, baths, gardens, de-icing or drying the air can carry impurities and are not tested for eating.</p>
+    <ul class="rows compact">${SAFE_SALTS.map(([name, what, where]) => `<li><div class="row"><div class="row-main"><span class="row-title">${esc(name)} <span class="hint">(${esc(what)})</span></span><span class="row-sub">${esc(where)}</span></div></div></li>`).join('')}</ul>
+    <p class="hint">Mineral drops and packets made for coffee are a simple alternative. Weigh salts on a scale that reads 0.01 g, label every jar and bottle with what is in it and the date, and keep them out of reach of children.</p>
+    <h2>Start from drinking water</h2>
+    <p>Distilled or demineralised water must be sold for drinking or for food. The cans sold for steam irons, batteries and car washes are not drinking water: they are often marked <i>non alimentaire</i>, and the process that removes minerals leaves bacteria and organic matter behind. A low-mineral bottled water, such as Montcalm or Mont Roucous, is a safe base.</p>
+    <h2>Keep low-mineral water cold and clean</h2>
+    <p>Tap water usually carries a trace of chlorine that keeps bacteria in check. Bottled, distilled and home-made waters have none, so once a bottle is open, germs from the air, your hands or the bottle can grow in it, faster when it is warm or in the light.</p>
+    <ul class="steps">
+      <li>Mix in clean bottles with tight caps. Rinse them with boiling water, or run them through the dishwasher, first.</li>
+      <li>Keep made water and concentrates in the fridge, away from light.</li>
+      <li>Make small batches: use made water within about a week and concentrates within about a month.</li>
+      <li>Pour out what you need. Never put a spoon, finger or dropper that has touched something else into the bottle.</li>
+      <li>Throw it away if it turns cloudy or slimy, smells, or anything floats in it.</li>
+    </ul>
+    <h2>Heat it before you drink it</h2>
+    <p>Above 70 °C, bacteria and most viruses die within a minute, so pour-over water at 90 to 96 °C is well past the point that matters. Don’t drink made water cold, and don’t leave it standing in the kettle for days. For cold brew, use a freshly opened bottle and keep the brew in the fridge. For anyone with a weakened immune system, bring the water to a full boil first.</p>
+    <p class="hint">General advice, not medical advice. Sources: ${SAFE_SOURCES.map(([l, h]) => ext(l, h)).join('; ')}.</p>
+  </div>`;
+}
+
 export function edit(el, id) {
   const orig = id ? get('waters', id) : null;
   if (id && !orig) return notFound(el);
@@ -227,6 +269,7 @@ export function edit(el, id) {
       ${field('Base', select('_v.base', view.base, [['distilled', 'Distilled or reverse-osmosis water'], ...BOTTLED.map((b) => [`brand:${b.id}`, `${b.name} (bottled)`]), ['label', 'Other bottled or tap water, from its label'], ['hardness', 'Tap water, from GH and KH (TH and TAC)']]))}
       <div data-live="base"></div>
       <h2>Minerals</h2>
+      <p class="hint">Use food-grade salts only, and keep made water in the fridge. <a href="#/water/info">Safe water</a> says which to buy and how to store it.</p>
       ${scale('mode', d.mode, ['target', 'salts'], { labels: ['Aim for a GH and KH', 'Enter my own salts'], cls: 'wide', required: true })}
       <div data-live="mode"></div>
       ${field('Notes', textarea('notes', d.notes, 'Where you buy the salts, how you store it, how it tastes'))}
@@ -402,6 +445,7 @@ export function editConc(el, id) {
   <form class="pad form" onsubmit="return false">
     ${field('Name', input('name', d.name, { placeholder: 'e.g. Magnesium stock' }))}
     ${field('Salt', select('salt', d.salt, saltOpts()))}
+    <p class="hint">Use a food-grade salt, and keep the bottle in the fridge. See <a href="#/water/info">Safe water</a>.</p>
     <div class="grid2">${field('Amount of salt', input('grams', d.grams, { type: 'number', unit: 'g' }))}${field('Made up to', input('volumeMl', d.volumeMl, { type: 'number', unit: 'mL' }))}</div>
     ${field('Drop weight for this bottle', input('dropWeight', d.dropWeight, { type: 'number', unit: 'g', placeholder: dropDefault() ? trim0(dropDefault(), 4) : '' }), 'Leave empty to use the dropper weight from the Water page. Fill it in if this bottle has a different dropper.')}
     <div data-live="out"></div>
