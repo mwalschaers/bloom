@@ -1,11 +1,11 @@
 // Offline cache for Considra. Bump VERSION whenever any file changes so phones pick up the update.
 // The fonts cache keeps its old name on purpose, so fonts stay available offline across updates.
-const VERSION = 'considra-1.12.1';
+const VERSION = 'considra-1.13.0';
 const FONTS = 'coffea-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',
-  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js', './js/glyphs.js', './js/research.js', './js/emblem.js',
+  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js', './js/glyphs.js', './js/research.js', './js/emblem.js', './js/radar.js', './js/share.js',
 ];
 
 self.addEventListener('install', (e) => {

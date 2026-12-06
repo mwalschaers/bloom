@@ -6,7 +6,7 @@ import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 
-export const VERSION = '1.12.1';
+export const VERSION = '1.13.0';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {
@@ -121,7 +121,7 @@ export function privacy(el) {
       <li><b>Loading the app.</b> The app’s files come from GitHub Pages, run by GitHub, part of Microsoft. When you open the app online, it loads or checks for updates, and GitHub receives your IP address, as any web server would, and logs it for security. See ${ext('GitHub’s privacy statement', 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement')}.</li>
       <li><b>Fonts.</b> The app currently loads its typeface, Barlow, from Google Fonts the first time it opens. Google then receives your IP address and browser details, which it says it uses only to deliver the fonts and for security, without cookies (${ext('Google Fonts privacy FAQ', 'https://developers.google.com/fonts/faq/privacy')}). After that the fonts are kept on your phone. An update will soon serve the fonts from Considra’s own site instead, and this item will go.</li>
       <li><b>Links.</b> Source links, such as those on the Safe water page, open other websites, which have their own privacy rules.</li>
-      <li><b>Files you export.</b> Backups and research files are made on your phone. They go only where you send them.</li>
+      <li><b>Files you export.</b> Backups, research files and images you share are made on your phone. They go only where you send them.</li>
     </ul>
 
     <h2>Research data</h2>
