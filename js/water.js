@@ -157,22 +157,23 @@ export function list(el) {
   const comps = ws.map((w) => ({ w, c: composeWater(w) }));
   el.innerHTML = `${topbar('Water', { actions: `<a class="btn primary" href="#/water/new">New water</a>` })}
   <div class="pad">
+    <a class="guide" href="#/water/info"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.6 4.6 6 7.9 6 11.2a6 6 0 0 1-12 0C6 10.9 8.4 7.6 12 3z"/><path d="M9.4 14.4l1.8 1.8 3.5-3.7"/></svg><span class="row-main"><span class="row-title">Safe water</span><span class="row-sub">Food-grade salts, where to buy them, and how to keep made water fresh</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
+    <h2>Your waters</h2>
     <div class="unit-row"><span>Show hardness in</span>${scale('unit', unit(), Object.keys(UNITS), { labels: Object.values(UNITS).map((x) => x.short), required: true })}</div>
     ${ws.length ? `<ul class="rows">${comps.map(({ w, c }) => `<li><a class="row" href="#/water/${w.id}"><div class="row-main"><span class="row-title">${esc(w.name || 'Water')}</span>
       <span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(c.sum)} mg/L minerals</span></span>
       <span class="row-sub">${esc(subline(w, c))}</span></div></a></li>`).join('')}</ul>`
       : empty('Build brew water from distilled water and a few salts. Pick a target hardness and alkalinity and the app works out the grams, or enter the salts you already use.', '<a class="btn primary" href="#/water/new">New water</a>')}
-    <ul class="rows compact"><li><a class="row" href="#/water/info"><div class="row-main"><span class="row-title">Safe water</span><span class="row-sub">Food-grade salts and where to buy them; keeping low-mineral water fresh</span></div></a></li></ul>
+    <h3 class="sub-h">Map</h3>
+    ${gkMap(comps.map(({ w, c }, i) => ({ x: toUnit(c.kh, unit()), y: toUnit(c.gh, unit()), cls: 's1', label: comps.length <= 4 ? w.name || 'Water' : '', tip: `${w.name || 'Water'}: GH ${u(c.gh)}, KH ${u(c.kh)} ${uShort()}` })))}
     <h2>Bottled waters</h2>
     <p class="hint">Label values. Tap one to brew with it as it comes, or choose it as the starting water in a recipe and add minerals.</p>
     <ul class="rows compact">${BOTTLED.map((b) => { const c = compose({ mode: 'salts', base: { kind: 'label', fraction: 100, ions: b.ions }, salts: [] }); return `<li><button type="button" class="row" data-act="use-bottled" data-id="${b.id}" style="width:100%;background:none;border:0;text-align:left;font:inherit;color:inherit;cursor:pointer"><div class="row-main"><span class="row-title">${esc(b.name)}</span><span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(b.tds)} mg/L dry residue</span></span><span class="row-sub">${esc(b.origin)}</span></div></button></li>`; }).join('')}</ul>
-    <h2>Map</h2>
-    ${gkMap(comps.map(({ w, c }, i) => ({ x: toUnit(c.kh, unit()), y: toUnit(c.gh, unit()), cls: 's1', label: comps.length <= 4 ? w.name || 'Water' : '', tip: `${w.name || 'Water'}: GH ${u(c.gh)}, KH ${u(c.kh)} ${uShort()}` })))}
     <h2>Concentrates</h2>
     <p class="hint">Stock solutions you dose with a syringe or a dropper. The app converts grams to millilitres, or to drops once your dropper is set below.</p>
     <div data-live="concs"></div>
     <div class="actions-row"><a class="btn" href="#/water/conc/new">New concentrate</a></div>
-    <h2>Dropper</h2>
+    <h3 class="sub-h">Dropper</h3>
     <p class="hint">Put a few drops of a concentrate on your scale, then enter how many drops and what they weigh. Water recipes then also give doses in drops. The app takes 1 mL of concentrate to weigh 1 g, which is right within a few percent.</p>
     <div class="grid2">${field('Drops weighed', input('dropCount', db.settings.dropCount ?? 20, { type: 'number' }))}${field('Their total weight', input('dropMass', db.settings.dropMass, { type: 'number', unit: 'g' }))}</div>
     <p class="ey" data-live="drop"></p>
