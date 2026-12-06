@@ -7,6 +7,7 @@ import { dotplot } from './charts.js';
 import { notFound } from './brew.js';
 import { waterAdvice } from './water.js';
 import { famIcon, flavourRing, cupFamilies } from './glyphs.js';
+import { cupAxes, meanAxes, flavourRadar } from './radar.js';
 
 const EXT_LABELS = ['Sour, thin', 'A bit sour', 'Balanced', 'A bit bitter', 'Bitter, drying'];
 const STR_LABELS = ['Watery', 'A bit weak', 'Right', 'A bit strong', 'Heavy'];
@@ -224,7 +225,9 @@ export function detail(el, id) {
   const r = get('recipes', t.recipeId);
   const appl = sug.items.filter((s) => s.change);
   const wa = waterAdvice(t, sug);
-  const fams = cupFamilies(t, db.customNotes);
+  // this coffee's other cups with notes give the dashed average
+  const same = db.tastings.filter((x) => x.beanId && x.beanId === t.beanId && (x.notes || []).length);
+  const series = [...(same.length > 1 ? [{ values: meanAxes(same, db.customNotes), cls: 'avg' }] : []), { values: cupAxes(t, db.customNotes), cls: 'cup' }];
   const notesByPhase = (t.notes || []).map((n) => ({ ...n, info: noteInfo(n.id, db.customNotes) }));
   const line = (label, intensity, words) => (intensity != null || words?.length ? `<li><span>${label}</span><b>${intensity != null ? `${intensity}/5` : ''}</b><em>${esc((words || []).join(', '))}</em></li>` : '');
   const scoreRows = CVA.map(([k, label]) => ({ label, a: t.scores?.[k] }));
@@ -239,8 +242,10 @@ export function detail(el, id) {
       ${t.recipeId ? `<div><dt>Recipe</dt><dd><a href="#/brew/${t.recipeId}">${esc(recipeName(t.recipeId))}</a></dd></div>` : ''}
       ${t.waterId ? `<div><dt>Water</dt><dd><a href="#/water/${t.waterId}">${esc(waterName(t.waterId))}</a></dd></div>` : ''}
     </dl>
-    ${fams.length || sc != null || ov ? `<div class="cup-hero">${flavourRing(fams, { size: 140, stroke: 12, gap: 3, center: sc != null ? `<b class="n${String(sc).length}">${sc}</b><span>cupping score</span>` : ov ? `<b>${ov}/9</b><span>overall</span>` : '' })}
-      ${fams.length ? `<ul class="fam-legend">${[...fams].sort((a, b) => b.share - a.share).map((f) => `<li>${famIcon(f.id)}<span>${esc(f.label)}</span><b>${Math.round(f.share * 100)} %</b></li>`).join('')}</ul>` : '<p class="hint">Add flavour notes to see which families this cup leans to.</p>'}</div>` : ''}
+    ${(t.notes || []).length || sc != null || ov ? `<div class="cup-radar">${flavourRadar(series, { center: sc != null ? { value: sc, label: 'cupping score' } : ov ? { value: `${ov}/9`, label: 'overall' } : null })}
+      <p class="hint">${(t.notes || []).length ? 'How strong each flavour was, 0 to 5, from your notes: faint 1, clear 2, dominant 3.' : 'Add flavour notes to see this cup’s flavour profile.'}</p>
+      ${same.length > 1 && (t.notes || []).length ? `<div class="legend"><span><i class="kl"></i>This cup</span><span><i class="kl avg"></i>Average of ${same.length} cups of this coffee</span></div>` : ''}
+      <div class="actions-row"><a class="btn" href="#/taste/${t.id}/share">Share as image</a></div></div>` : ''}
     ${readout([ey != null ? [`${ey.toFixed(1)}%`, 'extraction'] : null, t.brew?.tds ? [`${trim0(t.brew.tds, 2)}%`, 'TDS'] : null, t.brew?.time ? [mmss(t.brew.time), 'brew time'] : null], 'small')}
     ${notesByPhase.length ? `<h2>Flavour</h2><ul class="tasted">${notesByPhase.sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).map((n) => `<li>${famIcon(n.info.cat)}<b>${esc(n.info.label)}</b><span class="pips" role="img" aria-label="${INT_LABELS[(n.intensity || 2) - 1]}">${[1, 2, 3].map((k) => `<i class="${k <= (n.intensity || 2) ? 'on' : ''}"></i>`).join('')}</span><span class="muted">${esc((n.phases || []).join(', '))}</span></li>`).join('')}</ul>` : ''}
     <h2>Structure</h2>

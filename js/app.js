@@ -5,6 +5,7 @@ import * as beans from './beans.js';
 import * as taste from './taste.js';
 import * as insights from './insights.js';
 import * as settings from './settings.js';
+import * as share from './share.js';
 import { hooks, toast, qs } from './ui.js';
 import { installTooltip } from './charts.js';
 import { loadExamples, removeExamples, hasExamples } from './examples.js';
@@ -31,6 +32,7 @@ const routes = [
   [/^\/taste\/new$/, (el, m, q) => taste.edit(el, null, q), 'taste'],
   [new RegExp(`^/taste/${ID}$`), (el, m) => taste.detail(el, m[1]), 'taste'],
   [new RegExp(`^/taste/${ID}/edit$`), (el, m) => taste.edit(el, m[1]), 'taste'],
+  [new RegExp(`^/taste/${ID}/share$`), (el, m) => share.screen(el, m[1]), 'taste'],
   [/^\/insights$/, (el) => insights.view(el), 'insights', true],
   [/^\/settings$/, (el) => settings.view(el), 'settings'],
   [/^\/privacy$/, (el) => settings.privacy(el), 'settings'],
