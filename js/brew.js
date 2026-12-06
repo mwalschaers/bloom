@@ -82,7 +82,7 @@ const diffList = (d) => (d.length ? `<ul class="diff">${d.map(([k, a, b]) => `<l
 
 function poursTable(pours) {
   let prev = 0;
-  return `<table class="pours"><thead><tr><th>Time</th><th>Pour to</th><th>This pour</th><th></th></tr></thead><tbody>${pours.map((p) => { const d = p.to - prev; prev = p.to; return `<tr><td>${mmss(p.t)}</td><td><b>${num(p.to)} g</b></td><td>+${num(d)} g</td><td class="muted">${esc(p.note || '')}</td></tr>`; }).join('')}</tbody></table>`;
+  return `<div class="table-wrap"><table class="pours"><thead><tr><th>Time</th><th>Pour to</th><th>This pour</th><th><span class="sr-only">Note</span></th></tr></thead><tbody>${pours.map((p) => { const d = p.to - prev; prev = p.to; return `<tr><td>${mmss(p.t)}</td><td><b>${num(p.to)} g</b></td><td>+${num(d)} g</td><td class="muted">${esc(p.note || '')}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 
 export function edit(el, id, params = {}) {
@@ -195,6 +195,7 @@ export function timer(el, id) {
   <div class="timer">
     <div class="t-elapsed" data-live="elapsed">0:00</div>
     <div class="t-now"><span data-live="verb">Get ready</span><b data-live="target">${pours[0] ? `${num(pours[0].to)} g` : ''}</b></div>
+    <p class="sr-only" role="status" data-live="say"></p>
     <div class="t-next" data-live="next"></div>
     <div class="t-bar"><span data-live="bar"></span>${pours.map((p) => `<i style="left:${(100 * p.t) / end}%"></i>`).join('')}</div>
     <ol class="ladder">${pours.map((p, i) => `<li data-i="${i}"><span class="l-time">${mmss(p.t)}</span><span class="l-to">${num(p.to)} g</span><span class="l-note">${esc(p.note || '')}</span></li>`).join('')}<li data-i="${pours.length}"><span class="l-time">${mmss(r.targetTime || end)}</span><span class="l-to">Done</span><span class="l-note">${W ? `${num(W)} g total` : ''}</span></li></ol>
@@ -220,7 +221,9 @@ export function timer(el, id) {
     $('next').textContent = started && nextP ? `Next: ${num(nextP.to)} g at ${mmss(nextP.t)}, in ${mmss(Math.ceil(nextP.t - e))}` : started && r.targetTime && e < r.targetTime ? `Aim to finish by ${mmss(r.targetTime)}` : '';
     $('bar').style.width = `${Math.min(100, (100 * e) / end)}%`;
     if (i !== lastIdx) {
-      if (running && lastIdx > -2 && i > lastIdx) { try { navigator.vibrate?.([120, 60, 120]); } catch {} el.querySelector('.t-now').animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 400 }); }
+      if (running && lastIdx > -2 && i > lastIdx) { try { navigator.vibrate?.([120, 60, 120]); } catch {} if (!matchMedia('(prefers-reduced-motion: reduce)').matches) el.querySelector('.t-now').animate?.([{ opacity: 0.35 }, { opacity: 1 }], { duration: 400 }); }
+      // screen readers hear each new step once, not every frame
+      if (started && i >= 0) $('say').textContent = `${$('verb').textContent} ${$('target').textContent}`;
       lastIdx = i;
       el.querySelectorAll('.ladder li').forEach((li) => { const k = +li.dataset.i; li.className = k < i ? 'done' : k === i ? 'now' : ''; });
     }
