@@ -1,6 +1,6 @@
 // Offline cache for Considra. Bump VERSION whenever any file changes so phones pick up the update.
 // The fonts cache keeps its old name on purpose, so fonts stay available offline across updates.
-const VERSION = 'considra-1.12.0';
+const VERSION = 'considra-1.12.1';
 const FONTS = 'coffea-fonts';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',

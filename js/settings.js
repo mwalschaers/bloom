@@ -6,7 +6,7 @@ import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 
-export const VERSION = '1.12.0';
+export const VERSION = '1.12.1';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {
@@ -57,6 +57,7 @@ export function view(el) {
     <h2>About</h2>
     ${emblem()}
     <p class="hint">Considra ${VERSION}. The name hides Sidra, a coffee variety from Ecuador, inside the habit of considering each cup; <i>Coffea atypica</i> is a species that exists only in this app. Called Bloom until 1.4, Coffea until 1.7 and SL8 in 1.8. Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
+    <p class="hint">Copyright 2026 Mattia Walschaers. The code is open source under the <a href="https://github.com/mwalschaers/bloom/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a>, which gives no right to use the name Considra.</p>
   </div>`;
   const rs = researchSummary();
   el.querySelector('[data-live=research]').textContent = rs.shareable ? `${rs.shareable} tasting${rs.shareable > 1 ? 's' : ''} can go in the file${rs.examples ? `; ${rs.examples} example tasting${rs.examples > 1 ? 's are' : ' is'} left out` : ''}${rs.other ? `; ${rs.other} without notes or scores ${rs.other > 1 ? 'are' : 'is'} skipped` : ''}.` : 'No tastings to include yet. Tastings with flavour notes or scores go in the file; example data never does.';

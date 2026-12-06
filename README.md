@@ -35,3 +35,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 * Presets are the Barista Hustle "DIY water recipes redux" targets (Epsom salt + baking soda).
 
 Fonts: Barlow and Barlow Condensed from Google Fonts (SIL Open Font License), cached by the service worker for offline use. The app icons are PNGs embedded in `manifest.webmanifest`.
+
+## Licence
+
+Copyright 2026 Mattia Walschaers. Licensed under the Apache License 2.0 (see `LICENSE`), which gives no right to use the name Considra.
