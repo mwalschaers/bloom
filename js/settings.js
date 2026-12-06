@@ -6,7 +6,7 @@ import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 
-export const VERSION = '1.11.0';
+export const VERSION = '1.12.0';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {

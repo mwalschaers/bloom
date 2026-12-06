@@ -159,7 +159,7 @@ export function list(el) {
   <div class="pad">
     <a class="guide" href="#/water/info"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c3.6 4.6 6 7.9 6 11.2a6 6 0 0 1-12 0C6 10.9 8.4 7.6 12 3z"/><path d="M9.4 14.4l1.8 1.8 3.5-3.7"/></svg><span class="row-main"><span class="row-title">Safe water</span><span class="row-sub">Food-grade salts, where to buy them, and how to keep made water fresh</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
     <h2>Your waters</h2>
-    <div class="unit-row"><span>Show hardness in</span>${scale('unit', unit(), Object.keys(UNITS), { labels: Object.values(UNITS).map((x) => x.short), required: true })}</div>
+    <div class="unit-row"><span>Show hardness in</span>${scale('unit', unit(), Object.keys(UNITS), { labels: Object.values(UNITS).map((x) => x.short), required: true, label: 'Show hardness in' })}</div>
     ${ws.length ? `<ul class="rows">${comps.map(({ w, c }) => `<li><a class="row" href="#/water/${w.id}"><div class="row-main"><span class="row-title">${esc(w.name || 'Water')}</span>
       <span class="row-meta"><span>GH ${u(c.gh)}</span><span>KH ${u(c.kh)} ${uShort()}</span><span>${num(c.sum)} mg/L minerals</span></span>
       <span class="row-sub">${esc(subline(w, c))}</span></div></a></li>`).join('')}</ul>`
@@ -271,7 +271,7 @@ export function edit(el, id) {
       <div data-live="base"></div>
       <h2>Minerals</h2>
       <p class="hint">Use food-grade salts only, and keep made water in the fridge. <a href="#/water/info">Safe water</a> says which to buy and how to store it.</p>
-      ${scale('mode', d.mode, ['target', 'salts'], { labels: ['Aim for a GH and KH', 'Enter my own salts'], cls: 'wide', required: true })}
+      ${scale('mode', d.mode, ['target', 'salts'], { labels: ['Aim for a GH and KH', 'Enter my own salts'], cls: 'wide', required: true, label: 'How to set the minerals' })}
       <div data-live="mode"></div>
       ${field('Notes', textarea('notes', d.notes, 'Where you buy the salts, how you store it, how it tastes'))}
     </form>
@@ -347,7 +347,7 @@ export function edit(el, id) {
     const baseL = d.base.kind !== 'distilled' ? (v * (d.base.fraction ?? 100)) / 100 : 0;
     const baseName = esc(bottled(d.base.brand)?.name || 'your base water');
     const usesConc = d.mode === 'salts' && (d.salts || []).some((s) => s.conc);
-    const ionRows = IONS.map((i) => [ION_LABEL[i], `${trim0(c.ions[i], 1)} mg/L`, c.base[i] > 0.05 ? `${trim0(c.base[i], 1)} from base` : '']);
+    const ionRows = IONS.map((i) => [ION_LABEL[i], `${trim0(c.ions[i], 1)} mg/L`, c.base[i] > 0.05 ? `${trim0(c.base[i], 1)} mg/L` : '']);
     const caPct = c.gh > 0 ? (100 * (c.ions.Ca / MM.Ca)) / (c.gh / 100.087) : null;
     box.innerHTML = `<div class="pad">
       <h2>To make ${trim0(v, 2)} L</h2>
@@ -360,7 +360,7 @@ export function edit(el, id) {
       ${c.warnings.map((w) => `<p class="warn">${esc(w)}</p>`).join('')}
       ${readout([[u(c.gh), `GH ${uShort()}`], [u(c.kh), `KH ${uShort()}`], [num(c.sum), 'mg/L minerals'], caPct != null ? [`${Math.round(caPct)}%`, 'of GH is calcium'] : null])}
       ${gkMap([{ x: toUnit(c.kh, unit()), y: toUnit(c.gh, unit()), cls: 's1', label: d.name || 'This water', tip: `GH ${u(c.gh)}, KH ${u(c.kh)} ${uShort()}` }])}
-      <details class="tool"><summary>Ion breakdown</summary>${dataTable(['Ion', 'In the water', ''], ionRows)}<p class="hint">Minerals are the sum of dissolved ions. A TDS pen reads conductivity on its own scale, so it will show a different number.</p></details>
+      <details class="tool"><summary>Ion breakdown</summary>${dataTable(['Ion', 'In the water', 'From the base'], ionRows)}<p class="hint">Minerals are the sum of dissolved ions. A TDS pen reads conductivity on its own scale, so it will show a different number.</p></details>
     </div>`;
   };
 
