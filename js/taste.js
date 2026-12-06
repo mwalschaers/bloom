@@ -87,23 +87,23 @@ export function edit(el, id, params = {}) {
 
     <section class="block">
       <h2>Structure</h2>
-      ${INTENSITY.map(([k, label]) => `<div class="struct"><div class="struct-head"><span>${label}</span><span class="muted">0 none, 5 very high</span></div>${scale(`intensity.${k}`, d.intensity[k], [0, 1, 2, 3, 4, 5], { cls: 'meter' })}
-        ${k === 'acidity' ? `<p class="sublabel">Kind</p>${chips('acidityKind', d.acidityKind, ACIDITY_KIND)}<p class="sublabel">Character</p>${chips('acidityFeel', d.acidityFeel, ACIDITY_FEEL)}` : ''}
-        ${k === 'body' ? `<p class="sublabel">Texture</p>${chips('mouthfeel', d.mouthfeel, MOUTHFEEL)}` : ''}</div>`).join('')}
-      <div class="struct"><div class="struct-head"><span>Finish</span></div>${scale('finishLength', d.finishLength, FINISH_LENGTH)}<p class="sublabel">Character</p>${chips('finish', d.finish, FINISH)}</div>
+      ${INTENSITY.map(([k, label]) => `<div class="struct"><div class="struct-head"><span>${label}</span><span class="muted">0 none, 5 very high</span></div>${scale(`intensity.${k}`, d.intensity[k], [0, 1, 2, 3, 4, 5], { cls: 'meter', label: `${label}, 0 to 5` })}
+        ${k === 'acidity' ? `<p class="sublabel">Kind</p>${chips('acidityKind', d.acidityKind, ACIDITY_KIND, 'Kind of acidity')}<p class="sublabel">Character</p>${chips('acidityFeel', d.acidityFeel, ACIDITY_FEEL, 'Character of the acidity')}` : ''}
+        ${k === 'body' ? `<p class="sublabel">Texture</p>${chips('mouthfeel', d.mouthfeel, MOUTHFEEL, 'Texture')}` : ''}</div>`).join('')}
+      <div class="struct"><div class="struct-head"><span>Finish</span></div>${scale('finishLength', d.finishLength, FINISH_LENGTH, { label: 'Length of the finish' })}<p class="sublabel">Character</p>${chips('finish', d.finish, FINISH, 'Character of the finish')}</div>
     </section>
 
     <section class="block">
       <h2>Extraction and strength</h2>
       <p class="hint">How the cup felt. The app turns this into a suggestion for your next brew.</p>
-      <div class="struct"><div class="struct-head"><span>Extraction</span></div>${scale('extraction', d.extraction, [-2, -1, 0, 1, 2], { labels: EXT_LABELS, cls: 'words' })}</div>
-      <div class="struct"><div class="struct-head"><span>Strength</span></div>${scale('strength', d.strength, [-2, -1, 0, 1, 2], { labels: STR_LABELS, cls: 'words' })}</div>
+      <div class="struct"><div class="struct-head"><span>Extraction</span></div>${scale('extraction', d.extraction, [-2, -1, 0, 1, 2], { labels: EXT_LABELS, cls: 'words', label: 'Extraction' })}</div>
+      <div class="struct"><div class="struct-head"><span>Strength</span></div>${scale('strength', d.strength, [-2, -1, 0, 1, 2], { labels: STR_LABELS, cls: 'words', label: 'Strength' })}</div>
     </section>
 
     <section class="block">
       <h2>Scores</h2>
       <p class="hint">SCA Coffee Value Assessment scale: 1 extremely low, 5 neither high nor low, 9 extremely high. Score all eight to get a cupping score, or just Overall.</p>
-      ${CVA.map(([k, label]) => `<div class="struct"><div class="struct-head"><span>${label}</span><span class="muted" data-word="${k}">${esc(CVA_WORDS[d.scores[k]] || '')}</span></div>${scale(`scores.${k}`, d.scores[k], [1, 2, 3, 4, 5, 6, 7, 8, 9], { cls: 'nine meter' })}</div>`).join('')}
+      ${CVA.map(([k, label]) => `<div class="struct"><div class="struct-head"><span>${label}</span><span class="muted" data-word="${k}">${esc(CVA_WORDS[d.scores[k]] || '')}</span></div>${scale(`scores.${k}`, d.scores[k], [1, 2, 3, 4, 5, 6, 7, 8, 9], { cls: 'nine meter', label: `${label}, 1 to 9` })}</div>`).join('')}
       <div class="score-live" data-live="score"></div>
     </section>
 
@@ -162,7 +162,7 @@ export function edit(el, id, params = {}) {
       const info = noteInfo(n.id, db.customNotes);
       return `<li><div class="sel-head">${famIcon(info.cat)}<b>${esc(info.label)}</b><span class="muted">${esc(CAT[info.cat]?.label || '')}</span>
         <button type="button" class="icon-btn" data-act="unnote" data-id="${esc(n.id)}" aria-label="Remove ${esc(info.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
-        <div class="sel-controls">${scale(`notes.${i}.intensity`, n.intensity, [1, 2, 3], { labels: INT_LABELS, required: true, cls: 'meter' })}${chips(`notes.${i}.phases`, n.phases || [], PHASES)}</div></li>`;
+        <div class="sel-controls">${scale(`notes.${i}.intensity`, n.intensity, [1, 2, 3], { labels: INT_LABELS, required: true, cls: 'meter', label: `${info.label}: intensity` })}${chips(`notes.${i}.phases`, n.phases || [], PHASES, `${info.label}: when you noticed it`)}</div></li>`;
     }).join('')}</ul>`;
   };
   const renderScore = () => {
@@ -242,7 +242,7 @@ export function detail(el, id) {
     ${fams.length || sc != null || ov ? `<div class="cup-hero">${flavourRing(fams, { size: 140, stroke: 12, gap: 3, center: sc != null ? `<b class="n${String(sc).length}">${sc}</b><span>cupping score</span>` : ov ? `<b>${ov}/9</b><span>overall</span>` : '' })}
       ${fams.length ? `<ul class="fam-legend">${[...fams].sort((a, b) => b.share - a.share).map((f) => `<li>${famIcon(f.id)}<span>${esc(f.label)}</span><b>${Math.round(f.share * 100)} %</b></li>`).join('')}</ul>` : '<p class="hint">Add flavour notes to see which families this cup leans to.</p>'}</div>` : ''}
     ${readout([ey != null ? [`${ey.toFixed(1)}%`, 'extraction'] : null, t.brew?.tds ? [`${trim0(t.brew.tds, 2)}%`, 'TDS'] : null, t.brew?.time ? [mmss(t.brew.time), 'brew time'] : null], 'small')}
-    ${notesByPhase.length ? `<h2>Flavour</h2><ul class="tasted">${notesByPhase.sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).map((n) => `<li>${famIcon(n.info.cat)}<b>${esc(n.info.label)}</b><span class="pips" aria-label="${INT_LABELS[(n.intensity || 2) - 1]}">${[1, 2, 3].map((k) => `<i class="${k <= (n.intensity || 2) ? 'on' : ''}"></i>`).join('')}</span><span class="muted">${esc((n.phases || []).join(', '))}</span></li>`).join('')}</ul>` : ''}
+    ${notesByPhase.length ? `<h2>Flavour</h2><ul class="tasted">${notesByPhase.sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).map((n) => `<li>${famIcon(n.info.cat)}<b>${esc(n.info.label)}</b><span class="pips" role="img" aria-label="${INT_LABELS[(n.intensity || 2) - 1]}">${[1, 2, 3].map((k) => `<i class="${k <= (n.intensity || 2) ? 'on' : ''}"></i>`).join('')}</span><span class="muted">${esc((n.phases || []).join(', '))}</span></li>`).join('')}</ul>` : ''}
     <h2>Structure</h2>
     <ul class="struct-sum">
       ${line('Acidity', t.intensity?.acidity, [...(t.acidityKind || []), ...(t.acidityFeel || [])])}
