@@ -58,6 +58,7 @@ export function profileBlock(tsA, tsB, id, aName, bName) {
   return chartBlock({
     id, title: 'Average scores', sub: tsB.length ? `<span class="legend inline"><span><i class="key s1"></i>${esc(aName)}</span><span><i class="key s2"></i>${esc(bName)}</span></span>` : 'Mean of each section, 1–9.',
     chart: dotplot(rows, { aName, bName }),
-    table: dataTable(['Section', aName, bName], rows.map((r) => [r.label, r.a?.toFixed(1) ?? '–', r.b?.toFixed(1) ?? '–'])),
+    // without a comparison there is no second column
+    table: tsB.length ? dataTable(['Section', aName, bName], rows.map((r) => [r.label, r.a?.toFixed(1) ?? '–', r.b?.toFixed(1) ?? '–'])) : dataTable(['Section', aName], rows.map((r) => [r.label, r.a?.toFixed(1) ?? '–'])),
   });
 }

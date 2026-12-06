@@ -41,7 +41,7 @@ export function pourChart(pours, { w = 120, h = 34, total = null, end = null, ax
     ax += yt.map((v) => `<line class="grid" x1="${pad.l}" x2="${w - pad.r}" y1="${Y(v)}" y2="${Y(v)}"/><text class="tick" x="${pad.l - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join('');
     ax += xt.map((v) => `<text class="tick" x="${X(v)}" y="${h - 4}" text-anchor="middle">${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}</text>`).join('');
     ax += `<line class="axis" x1="${pad.l}" x2="${w - pad.r}" y1="${Y(0)}" y2="${Y(0)}"/>`;
-    ax += ps.map((p, i) => { const nx = ps[i + 1]?.t ?? T; const dur = Math.min(10, Math.max(3, (nx - p.t) * 0.5)); return `<circle class="pt" cx="${X(Math.min(p.t + dur, T))}" cy="${Y(p.to)}" r="4" tabindex="0" data-tip="${esc(`${p.to} g, pour starts at ${Math.floor(p.t / 60)}:${String(Math.round(p.t % 60)).padStart(2, '0')}`)}"/>`; }).join('');
+    ax += ps.map((p, i) => { const nx = ps[i + 1]?.t ?? T; const dur = Math.min(10, Math.max(3, (nx - p.t) * 0.5)); return `<circle class="pt" cx="${X(Math.min(p.t + dur, T))}" cy="${Y(p.to)}" r="4" tabindex="0" role="img" aria-label="${esc(`${p.to} g, pour starts at ${Math.floor(p.t / 60)}:${String(Math.round(p.t % 60)).padStart(2, '0')}`)}" data-tip="${esc(`${p.to} g, pour starts at ${Math.floor(p.t / 60)}:${String(Math.round(p.t % 60)).padStart(2, '0')}`)}"/>`; }).join('');
   }
   return `<svg class="pourchart ${axes ? 'big' : ''}" viewBox="0 0 ${w} ${h}" ${axes ? 'role="img" aria-label="Pour schedule: cumulative water over time"' : 'aria-hidden="true"'} preserveAspectRatio="${axes ? 'xMidYMid meet' : 'none'}">${ax}<path class="pourline" d="${d}"/></svg>`;
 }
@@ -76,7 +76,7 @@ export function scatter({ points, xLabel, yLabel, xDomain, yDomain, zone, trend 
   }
   s += `<text class="axis-title" x="${(pad.l + w - pad.r) / 2}" y="${h - 4}" text-anchor="middle">${esc(xLabel)}</text>`;
   s += `<text class="axis-title" x="12" y="${(pad.t + h - pad.b) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(pad.t + h - pad.b) / 2})">${esc(yLabel)}</text>`;
-  s += pts.map((p) => `<g class="dot ${p.cls || ''}" tabindex="0" data-tip="${esc(p.tip || '')}"><circle class="hit" cx="${X(p.x)}" cy="${Y(p.y)}" r="12"/><circle class="mark" cx="${X(p.x)}" cy="${Y(p.y)}" r="5" ${p.color ? `style="fill:${p.color}"` : ''}/>${p.label ? (X(p.x) > w * 0.55 ? `<text class="dot-label" x="${X(p.x) - 9}" y="${Y(p.y) - 8}" text-anchor="end">${esc(p.label)}</text>` : `<text class="dot-label" x="${X(p.x) + 9}" y="${Y(p.y) - 8}">${esc(p.label)}</text>`) : ''}</g>`).join('');
+  s += pts.map((p) => `<g class="dot ${p.cls || ''}" tabindex="0" role="img" aria-label="${esc(p.tip || '')}" data-tip="${esc(p.tip || '')}"><circle class="hit" cx="${X(p.x)}" cy="${Y(p.y)}" r="12"/><circle class="mark" cx="${X(p.x)}" cy="${Y(p.y)}" r="5" ${p.color ? `style="fill:${p.color}"` : ''}/>${p.label ? (X(p.x) > w * 0.55 ? `<text class="dot-label" x="${X(p.x) - 9}" y="${Y(p.y) - 8}" text-anchor="end">${esc(p.label)}</text>` : `<text class="dot-label" x="${X(p.x) + 9}" y="${Y(p.y) - 8}">${esc(p.label)}</text>`) : ''}</g>`).join('');
   return { svg: `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${yLabel} against ${xLabel}`)}">${s}</svg>${legend}`, fit };
 }
 
@@ -94,7 +94,7 @@ export function linfit(pts) {
 // Horizontal bars in HTML. rows: [{label, value, dot? or icon?, tip?}]
 export function hbars(rows, { max = null, fmt = (v) => v } = {}) {
   const M = max || Math.max(1, ...rows.map((r) => r.value));
-  return `<div class="hbars">${rows.map((r) => `<div class="hbar" tabindex="0" data-tip="${esc(r.tip || `${r.label}: ${fmt(r.value)}`)}"><span class="hbar-label">${r.icon || (r.dot ? `<i class="cat-dot" style="background:${r.dot}"></i>` : '')}${esc(r.label)}</span><span class="hbar-track"><span class="hbar-fill" style="width:${(100 * r.value) / M}%"></span></span><span class="hbar-val">${esc(fmt(r.value))}</span></div>`).join('')}</div>`;
+  return `<div class="hbars">${rows.map((r) => `<div class="hbar" tabindex="0" role="img" aria-label="${esc(r.tip || `${r.label}: ${fmt(r.value)}`)}" data-tip="${esc(r.tip || `${r.label}: ${fmt(r.value)}`)}"><span class="hbar-label">${r.icon || (r.dot ? `<i class="cat-dot" style="background:${r.dot}"></i>` : '')}${esc(r.label)}</span><span class="hbar-track"><span class="hbar-fill" style="width:${(100 * r.value) / M}%"></span></span><span class="hbar-val">${esc(fmt(r.value))}</span></div>`).join('')}</div>`;
 }
 
 // Dot plot on a 1–9 scale; rows: [{label, a, b}] for two series
@@ -108,8 +108,8 @@ export function dotplot(rows, { min = 1, max = 9, w = 360, aName = 'A', bName = 
     const y = pad.t + rowH * i + rowH / 2;
     s += `<text class="row-label" x="${pad.l - 10}" y="${y + 4}" text-anchor="end">${esc(r.label)}</text>`;
     if (Number.isFinite(r.a) && Number.isFinite(r.b)) s += `<line class="connector" x1="${X(r.a)}" x2="${X(r.b)}" y1="${y}" y2="${y}"/>`;
-    if (Number.isFinite(r.b)) s += `<g class="dot s2" tabindex="0" data-tip="${esc(`${bName}, ${r.label}: ${r.b.toFixed(1)}`)}"><circle class="hit" cx="${X(r.b)}" cy="${y}" r="12"/><circle class="mark" cx="${X(r.b)}" cy="${y}" r="5"/></g>`;
-    if (Number.isFinite(r.a)) s += `<g class="dot s1" tabindex="0" data-tip="${esc(`${aName}, ${r.label}: ${r.a.toFixed(1)}`)}"><circle class="hit" cx="${X(r.a)}" cy="${y}" r="12"/><circle class="mark" cx="${X(r.a)}" cy="${y}" r="5"/></g>`;
+    if (Number.isFinite(r.b)) s += `<g class="dot s2" tabindex="0" role="img" aria-label="${esc(`${bName}, ${r.label}: ${r.b.toFixed(1)}`)}" data-tip="${esc(`${bName}, ${r.label}: ${r.b.toFixed(1)}`)}"><circle class="hit" cx="${X(r.b)}" cy="${y}" r="12"/><circle class="mark" cx="${X(r.b)}" cy="${y}" r="5"/></g>`;
+    if (Number.isFinite(r.a)) s += `<g class="dot s1" tabindex="0" role="img" aria-label="${esc(`${aName}, ${r.label}: ${r.a.toFixed(1)}`)}" data-tip="${esc(`${aName}, ${r.label}: ${r.a.toFixed(1)}`)}"><circle class="hit" cx="${X(r.a)}" cy="${y}" r="12"/><circle class="mark" cx="${X(r.a)}" cy="${y}" r="5"/></g>`;
   });
   return `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="Average scores">${s}</svg>`;
 }
@@ -120,11 +120,23 @@ export function dataTable(cols, rows) {
 
 // A chart block with a "Show as table" toggle
 export function chartBlock({ title, sub = '', chart, table, id }) {
-  return `<section class="chart-block" id="${id}"><div class="chart-head"><h3>${esc(title)}</h3><button type="button" class="link small" data-act="toggle-table" data-target="${id}">Table</button></div>${sub ? `<p class="chart-sub">${sub}</p>` : ''}<div class="chart-body">${chart}</div><div class="chart-table" hidden>${table}</div></section>`;
+  return `<section class="chart-block" id="${id}"><div class="chart-head"><h2>${esc(title)}</h2><button type="button" class="link small tbl-toggle" data-act="toggle-table" data-target="${id}" aria-label="Table: ${esc(title)}">Table</button></div>${sub ? `<p class="chart-sub">${sub}</p>` : ''}<div class="chart-body">${chart}</div><div class="chart-table" hidden>${table}</div></section>`;
 }
 
 // One tooltip for the whole app; works with pointer, touch and keyboard focus
 export function installTooltip() {
+  // "Table" swaps a chart for its data, "Chart" swaps it back
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-act=toggle-table]');
+    const box = b && document.getElementById(b.dataset.target);
+    if (!box) return;
+    const table = box.querySelector('.chart-table'), body = box.querySelector('.chart-body');
+    const show = table.hidden;
+    table.hidden = !show; if (body) body.hidden = show;
+    const word = show ? 'Chart' : 'Table';
+    b.textContent = word;
+    b.setAttribute('aria-label', `${word}: ${box.querySelector('.chart-head h2')?.textContent || ''}`);
+  });
   const tip = document.getElementById('tip');
   let current = null;
   const show = (el) => {

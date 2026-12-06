@@ -61,19 +61,19 @@ export function input(bind, value, { type = 'text', unit = '', placeholder = '',
   const control = `<input type="${t}" data-bind="${bind}" data-type="${kind || (isNum ? 'num' : 'str')}" value="${esc(value ?? '')}" ${im ? `inputmode="${im}"` : ''} ${placeholder ? `placeholder="${esc(placeholder)}"` : ''} ${isNum ? 'autocomplete="off"' : ''}>`;
   return unit ? `<span class="with-unit">${control}<span class="unit">${esc(unit)}</span></span>` : control;
 }
-export function select(bind, value, options, { kind = 'str' } = {}) {
-  return `<select data-bind="${bind}" data-type="${kind}">${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+export function select(bind, value, options, { kind = 'str', label = '' } = {}) {
+  return `<select data-bind="${bind}" data-type="${kind}"${label ? ` aria-label="${esc(label)}"` : ''}>${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 }
 export function textarea(bind, value, placeholder = '') {
   return `<textarea data-bind="${bind}" data-type="str" rows="3" placeholder="${esc(placeholder)}">${esc(value ?? '')}</textarea>`;
 }
 // Multi-select chips bound to an array
-export function chips(bind, values = [], options) {
-  return `<div class="chips" role="group">${options.map((o) => `<button type="button" class="chip ${values.includes(o) ? 'on' : ''}" data-act="chip" data-bind="${bind}" data-val="${esc(o)}" aria-pressed="${values.includes(o)}">${esc(o)}</button>`).join('')}</div>`;
+export function chips(bind, values = [], options, label = '') {
+  return `<div class="chips" role="group"${label ? ` aria-label="${esc(label)}"` : ''}>${options.map((o) => `<button type="button" class="chip ${values.includes(o) ? 'on' : ''}" data-act="chip" data-bind="${bind}" data-val="${esc(o)}" aria-pressed="${values.includes(o)}">${esc(o)}</button>`).join('')}</div>`;
 }
 // Single-choice segmented row bound to a number/string; tapping the selected value clears it
-export function scale(bind, value, options, { labels = null, cls = '', required = false } = {}) {
-  return `<div class="scale ${cls}" role="radiogroup" ${required ? 'data-req="1"' : ''}>${options.map((o, i) => `<button type="button" role="radio" class="seg ${String(o) === String(value) ? 'on' : ''}" data-act="seg" data-bind="${bind}" data-val="${esc(o)}" aria-checked="${String(o) === String(value)}">${esc(labels ? labels[i] : o)}</button>`).join('')}</div>`;
+export function scale(bind, value, options, { labels = null, cls = '', required = false, label = '' } = {}) {
+  return `<div class="scale ${cls}" role="radiogroup" ${required ? 'data-req="1"' : ''}${label ? ` aria-label="${esc(label)}"` : ''}>${options.map((o, i) => `<button type="button" role="radio" class="seg ${String(o) === String(value) ? 'on' : ''}" data-act="seg" data-bind="${bind}" data-val="${esc(o)}" aria-checked="${String(o) === String(value)}">${esc(labels ? labels[i] : o)}</button>`).join('')}</div>`;
 }
 
 export function topbar(title, { back = '', actions = '' } = {}) {

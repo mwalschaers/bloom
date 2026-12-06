@@ -58,12 +58,15 @@ export function emblem() {
 
 // The masthead: a small sprig beside the name and motto. It scrolls away; the page's own top bar stays.
 export function masthead() {
+  // A banner landmark around the link; app.js shows or hides this element
+  const bar = document.createElement('header');
+  bar.className = 'masthead-bar';
+  bar.style.cssText = 'display:flex;justify-content:center;padding:calc(env(safe-area-inset-top) + 12px) 16px 0';
   const head = document.createElement('a');
-  head.className = 'masthead';
-  head.href = '#/brew';
-  head.setAttribute('aria-label', 'Considra, Coffea atypica. Go to recipes');
-  head.style.cssText = 'display:flex;align-items:center;justify-content:center;gap:8px;padding:calc(env(safe-area-inset-top) + 12px) 16px 0;color:var(--ink);text-decoration:none';
+  head.className = 'masthead'; head.href = '#/brew';
+  head.style.cssText = 'display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;border-radius:8px';
   head.innerHTML = `${sprig(76)}<span style="display:flex;flex-direction:column;gap:2px;text-align:left">
-    <span style="${NAME};font-size:24px">Considra</span><span style="${MOTTO};font-size:14px;line-height:1.1">Coffea atypica</span></span>`;
-  return head;
+    <span style="${NAME};font-size:24px">Considra</span><span style="${MOTTO};font-size:14px;line-height:1.1">Coffea atypica</span></span><span class="sr-only">, recipes</span>`;
+  bar.append(head);
+  return bar;
 }
