@@ -22,7 +22,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | File | What it does |
 | --- | --- |
 | `js/brew.js` | Recipes, live scaling, pour-schedule generator (even pours, 4:6), brew timer with vibration and wake lock |
-| `js/water.js`, `js/chem.js` | Water from target GH/KH (solver) or from your own salts and concentrates; base water from a label or from GH/KH (TH/TAC); units ppm CaCO₃, °f, °dH |
+| `js/water.js`, `js/chem.js` | Water from target GH/KH (solver) or from your own salts and concentrates; base water from a label or from GH/KH (TH/TAC); units ppm CaCO₃, °f, °dH; a Safe water page on food-grade salts and storing low-mineral water |
 | `js/taste.js`, `js/lexicon.js` | Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |
 | `js/model.js` | Suggestions for the next brew (from how the cup felt and from EY/TDS) and recipe variants |
 | `js/insights.js`, `js/charts.js` | Brewing control chart, score vs any variable with a least-squares fit, flavour fingerprints, best recipes, waters and coffees |

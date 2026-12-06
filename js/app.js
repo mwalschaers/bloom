@@ -18,6 +18,7 @@ const routes = [
   [new RegExp(`^/brew/${ID}/edit$`), (el, m) => brew.edit(el, m[1]), 'brew'],
   [new RegExp(`^/brew/${ID}/brew$`), (el, m) => brew.timer(el, m[1]), 'brew', false, true],
   [/^\/water$/, (el) => water.list(el), 'water', true],
+  [/^\/water\/info$/, (el) => water.info(el), 'water'],
   [/^\/water\/new$/, (el) => water.edit(el, null), 'water'],
   [/^\/water\/conc\/new$/, (el) => water.editConc(el, null), 'water'],
   [new RegExp(`^/water/conc/${ID}$`), (el, m) => water.editConc(el, m[1]), 'water'],
