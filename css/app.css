@@ -188,6 +188,13 @@ details.tool[open] { padding-bottom: 8px; }
 .unit-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; color: var(--ink-2); font-size: 14px; }
 .unit-row .scale { flex: none; width: 180px; }
 
+/* a link to a guide page, set apart from the lists around it */
+.guide { display: flex; align-items: center; gap: 12px; margin: 6px 0 0; padding: 12px 10px 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); color: inherit; text-decoration: none; }
+.guide .gi { flex: none; width: 30px; height: 30px; fill: none; stroke: var(--cherry); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.guide .chev { flex: none; width: 18px; height: 18px; fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* a part within an h2 section */
+h3.sub-h { margin: 26px 0 8px; }
+
 /* tasting form */
 .block { margin-bottom: 8px; }
 .block > h2 { margin-top: 34px; }
