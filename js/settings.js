@@ -6,7 +6,7 @@ import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 
-export const VERSION = '1.10.1';
+export const VERSION = '1.11.0';
 
 // Share a file where the phone allows it, otherwise download it
 async function saveFile(name, text, type, title, done) {
@@ -33,6 +33,7 @@ export function view(el) {
     <div class="actions-row"><button type="button" class="btn primary" data-act="export">Export backup</button><button type="button" class="btn" data-act="import">Import backup</button></div>
     <input type="file" accept="application/json,.json" data-file hidden>
     <p class="hint" data-live="persist"></p>
+    <a class="guide" href="#/privacy"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2"/></svg><span class="row-main"><span class="row-title">Privacy</span><span class="row-sub">What the app sends where. In short: nothing you enter.</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
 
     ${standalone ? '' : `<h2>Install on your phone</h2>
     <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. Considra then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
@@ -96,4 +97,39 @@ export function view(el) {
       toast(err.message || 'That file could not be read');
     } finally { file.value = ''; }
   });
+}
+
+// Privacy: what stays on the phone, what leaves it, and who answers questions.
+// Keep this true: update it before any change that sends data anywhere (fonts, research sharing, analytics).
+const PRIVACY_UPDATED = '6 December 2026';
+const CONTACT = 'considra@walschaers.com';
+
+export function privacy(el) {
+  const ext = (label, href) => `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
+  el.innerHTML = `${topbar('Privacy', { back: '#/settings' })}
+  <div class="pad">
+    <p>Considra has no accounts, no cookies, no analytics and no ads. Everything you enter stays on your phone.</p>
+
+    <h2>What stays on your phone</h2>
+    <p>Your coffees, recipes, waters, tastings and settings are kept in this browser’s storage on your phone. They are never sent anywhere, and nobody else, the developer included, can see them. They stay until you delete them, clear this site’s data in your browser, or uninstall the app.</p>
+    <p>Because nothing reaches anyone else, nobody can recover your data for you. Export a backup now and then.</p>
+    <p>The app also keeps a copy of its own files on your phone so it works offline. Both kinds of storage are needed for the app to work, and neither tracks you.</p>
+
+    <h2>What leaves your phone</h2>
+    <ul class="steps">
+      <li><b>Loading the app.</b> The app’s files come from GitHub Pages, run by GitHub, part of Microsoft. When you open the app online, it loads or checks for updates, and GitHub receives your IP address, as any web server would, and logs it for security. See ${ext('GitHub’s privacy statement', 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement')}.</li>
+      <li><b>Fonts.</b> The app currently loads its typeface, Barlow, from Google Fonts the first time it opens. Google then receives your IP address and browser details, which it says it uses only to deliver the fonts and for security, without cookies (${ext('Google Fonts privacy FAQ', 'https://developers.google.com/fonts/faq/privacy')}). After that the fonts are kept on your phone. An update will soon serve the fonts from Considra’s own site instead, and this item will go.</li>
+      <li><b>Links.</b> Source links, such as those on the Safe water page, open other websites, which have their own privacy rules.</li>
+      <li><b>Files you export.</b> Backups and research files are made on your phone. They go only where you send them.</li>
+    </ul>
+
+    <h2>Research data</h2>
+    <p>Settings can turn your tastings into an anonymised research file: months instead of dates, no names, notes or comments, and a random ID that says nothing about you or your phone. Making the file sends nothing; sharing it is your choice.</p>
+    <p>If Considra ever collects research data, it will only be with your consent, asked for in the app. This page will first say what is collected, why, for how long, and how to withdraw.</p>
+
+    <h2>Who is responsible</h2>
+    <p>Considra is a free personal project by Mattia Walschaers. For any question about privacy, write to <a href="mailto:${CONTACT}">${CONTACT}</a>. If you write, your message and address are used only to answer you.</p>
+    <p>You can also complain to the data protection authority where you live. In France, that is the ${ext('CNIL', 'https://www.cnil.fr/en')}.</p>
+    <p class="hint">Last updated ${PRIVACY_UPDATED}.</p>
+  </div>`;
 }

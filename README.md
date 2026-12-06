@@ -26,7 +26,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | `js/taste.js`, `js/lexicon.js` | Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |
 | `js/model.js` | Suggestions for the next brew (from how the cup felt and from EY/TDS) and recipe variants |
 | `js/insights.js`, `js/charts.js` | Brewing control chart, score vs any variable with a least-squares fit, flavour fingerprints, best recipes, waters and coffees |
-| `js/store.js`, `js/settings.js` | Storage, JSON backup export/import |
+| `js/store.js`, `js/settings.js` | Storage, JSON backup export/import, privacy page |
 
 ## Chemistry notes
 

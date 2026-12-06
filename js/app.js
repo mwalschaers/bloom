@@ -33,6 +33,7 @@ const routes = [
   [new RegExp(`^/taste/${ID}/edit$`), (el, m) => taste.edit(el, m[1]), 'taste'],
   [/^\/insights$/, (el) => insights.view(el), 'insights', true],
   [/^\/settings$/, (el) => settings.view(el), 'settings'],
+  [/^\/privacy$/, (el) => settings.privacy(el), 'settings'],
 ];
 
 const view = document.getElementById('view');
