@@ -131,7 +131,7 @@ export function edit(el, id, params = {}) {
     const ey = extractionYield(d);
     el.querySelector('[data-live=brew]').innerHTML = `
       <div class="grid3">${field('Coffee', input('brew.dose', b.dose, { type: 'number', unit: 'g' }))}${field('Water', input('brew.water', b.water, { type: 'number', unit: 'g' }))}${field('Temperature', input('brew.temp', b.temp, { type: 'number', unit: '°C' }))}</div>
-      <div class="grid2">${field('Grind', input('brew.grind', b.grind))}${field('Brew time', input('brew.time', b.time != null ? mmss(b.time) : '', { kind: 'time', placeholder: 'm:ss', inputmode: 'numeric' }))}</div>
+      <div class="grid2">${field('Grind', input('brew.grind', b.grind))}${field('Brew time', input('brew.time', b.time != null ? mmss(b.time) : '', { kind: 'time', placeholder: 'm:ss', inputmode: 'decimal' }), 'Type 3.15 or 3:15, or seconds.')}</div>
       <div class="grid2">${field('Drink weight', input('brew.beverage', b.beverage, { type: 'number', unit: 'g' }), 'Weigh what ended up in the server.')}${field('TDS', input('brew.tds', b.tds, { type: 'number', unit: '%' }), 'From a refractometer, if you have one.')}</div>
       <p class="ey" data-live="ey">${eyText(ey, d)}</p>`;
   };

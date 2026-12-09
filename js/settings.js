@@ -7,7 +7,7 @@ import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.15.0';
+export const VERSION = '1.15.1';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
