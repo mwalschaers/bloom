@@ -10,6 +10,7 @@ import { hooks, toast, qs } from './ui.js';
 import { installTooltip } from './charts.js';
 import { loadExamples, removeExamples, hasExamples } from './examples.js';
 import { masthead } from './emblem.js';
+import * as backup from './backup.js';
 
 const ID = '([\\w-]+)';
 const routes = [
@@ -86,6 +87,10 @@ window.bloomHasExamples = hasExamples;
 
 installTooltip();
 render();
+
+// Automatic backup or a reminder, when the app opens and when it comes back to the front
+setTimeout(() => backup.check(), 1500);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') backup.check(); });
 
 // Offline support and updates
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {

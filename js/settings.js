@@ -1,26 +1,13 @@
 // Settings: backups, install help, your own descriptors.
-import { db, exportJSON, importJSON, remove, isMemoryOnly, requestPersistence } from './store.js';
-import { esc, topbar, toast, hooks } from './ui.js';
+import { db, importJSON, remove, isMemoryOnly, requestPersistence } from './store.js';
+import { esc, topbar, toast, hooks, scale } from './ui.js';
 import { CAT } from './lexicon.js';
 import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
+import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.14.1';
-
-// Share a file where the phone allows it, otherwise download it
-async function saveFile(name, text, type, title, done) {
-  const blob = new Blob([text], { type });
-  const f = new File([blob], name, { type });
-  if (navigator.canShare?.({ files: [f] })) {
-    try { await navigator.share({ files: [f], title }); return; } catch (err) { if (err?.name === 'AbortError') return; }
-  }
-  const url = URL.createObjectURL(blob);
-  const link = Object.assign(document.createElement('a'), { href: url, download: name });
-  document.body.append(link); link.click(); link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-  toast(done);
-}
+export const VERSION = '1.15.0';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
@@ -29,9 +16,12 @@ export function view(el) {
   <div class="pad">
     ${isMemoryOnly() ? '<p class="warn">This browser is not letting the app save. Your changes will be lost when you close it. Install the app, or export a backup now.</p>' : ''}
     <h2>Your data</h2>
-    <p>Everything is stored on this phone only: ${counts.map(([k, n]) => `${n} ${k}`).join(', ')}. Export a backup now and then, and before you change phones.</p>
+    <p>Everything is stored on this phone only: ${counts.map(([k, n]) => `${n} ${k}`).join(', ')}. Keep a backup, and take it with you when you change phones.</p>
     <div class="actions-row"><button type="button" class="btn primary" data-act="export">Export backup</button><button type="button" class="btn" data-act="import">Import backup</button></div>
     <input type="file" accept="application/json,.json" data-file hidden>
+    <h3 class="sub-h">Automatic backup</h3>
+    <div class="struct"><div class="struct-head"><span>Back up every</span></div>${scale('backup.every', backupState().every, EVERY.map(([v]) => v), { labels: EVERY.map(([, l]) => l), required: true, label: 'Back up every' })}</div>
+    <div data-live="backup"></div>
     <p class="hint" data-live="persist"></p>
     <a class="guide" href="#/privacy"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3"/><path d="M12 14.5v2"/></svg><span class="row-main"><span class="row-title">Privacy</span><span class="row-sub">What the app sends where. In short: nothing you enter.</span></span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>
 
@@ -59,6 +49,20 @@ export function view(el) {
     <p class="hint">Considra ${VERSION}. The name hides Sidra, a coffee variety from Ecuador, inside the habit of considering each cup; <i>Coffea atypica</i> is a species that exists only in this app. Called Bloom until 1.4, Coffea until 1.7 and SL8 in 1.8. Flavour families follow the SCA and World Coffee Research Coffee Taster’s Flavor Wheel, with extra descriptors added. Scores use the SCA Coffee Value Assessment affective scale. Water presets are the Barista Hustle recipes.</p>
     <p class="hint">Copyright 2026 Mattia Walschaers. The code is open source under the <a href="https://github.com/mwalschaers/bloom/blob/main/LICENSE" target="_blank" rel="noopener">Apache License 2.0</a>, which gives no right to use the name Considra.</p>
   </div>`;
+  const renderBackup = async () => {
+    const box = el.querySelector('[data-live=backup]'); if (!box) return;
+    const s = backupState(), last = s.last ? `Last backup: ${ago(s.last)}.` : 'No backup yet.';
+    if (!s.every) { box.innerHTML = `<p class="hint">Automatic backup and reminders are off. ${last}</p>`; return; }
+    if (!canWriteFile) { box.innerHTML = `<p class="hint">This browser can’t write to a file by itself, so Considra reminds you when your last backup is older than this. ${last}</p>`; return; }
+    if (await hasFile()) {
+      box.innerHTML = `<p class="hint">When you open the app and the last backup is older than this, Considra writes a fresh one over <b>${esc(s.file || 'your backup file')}</b>. ${last}</p>
+      <div class="actions-row"><button type="button" class="btn" data-act="backup-now">Back up now</button><button type="button" class="btn" data-act="backup-choose">Choose another file</button><button type="button" class="link small" data-act="backup-stop">Stop writing to this file</button></div>`;
+    } else {
+      box.innerHTML = `<p class="hint">Choose a file once, for example in a Google Drive folder. When you open the app and the last backup is older than this, Considra writes a fresh one over it. ${last}</p>
+      <div class="actions-row"><button type="button" class="btn" data-act="backup-choose">Choose backup file</button></div>`;
+    }
+  };
+  renderBackup();
   const rs = researchSummary();
   el.querySelector('[data-live=research]').textContent = rs.shareable ? `${rs.shareable} tasting${rs.shareable > 1 ? 's' : ''} can go in the file${rs.examples ? `; ${rs.examples} example tasting${rs.examples > 1 ? 's are' : ' is'} left out` : ''}${rs.other ? `; ${rs.other} without notes or scores ${rs.other > 1 ? 'are' : 'is'} skipped` : ''}.` : 'No tastings to include yet. Tastings with flavour notes or scores go in the file; example data never does.';
   el.querySelector('[data-live=research-details]').addEventListener('toggle', async (e) => {
@@ -74,7 +78,20 @@ export function view(el) {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     const day = new Date().toISOString().slice(0, 10);
-    if (a === 'export') saveFile(`considra-backup-${day}.json`, exportJSON(), 'application/json', 'Considra backup', 'Backup downloaded');
+    if (a === 'export') { await exportBackup(); renderBackup(); }
+    if (a === 'seg' && b.dataset.bind === 'backup.every') {
+      setEvery(+b.dataset.val);
+      b.parentElement.querySelectorAll('.seg').forEach((x) => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on); });
+      renderBackup();
+    }
+    if (a === 'backup-choose') {
+      let r;
+      try { r = await chooseFile(); } catch { r = 'failed'; }
+      if (r !== 'cancelled') toast(r === 'ok' ? 'Backup saved. Considra will keep this file up to date.' : 'The backup could not be written to that file. Try another place.');
+      renderBackup();
+    }
+    if (a === 'backup-now') { const r = await writeNow({ interactive: true }); toast(r === 'ok' ? 'Backup saved' : 'The backup could not be written. Choose the file again.'); renderBackup(); }
+    if (a === 'backup-stop') { await forgetFile(); toast('Automatic backup stopped; reminders continue'); renderBackup(); }
     if (a === 'research-json' || a === 'research-csv') {
       const recs = await researchRecords();
       if (!recs.length) return toast('No tastings to include yet');
@@ -102,25 +119,25 @@ export function view(el) {
 
 // Privacy: what stays on the phone, what leaves it, and who answers questions.
 // Keep this true: update it before any change that sends data anywhere (research sharing, analytics).
-const PRIVACY_UPDATED = '7 December 2026';
+const PRIVACY_UPDATED = '9 December 2026';
 const CONTACT = 'considra@walschaers.com';
 
 export function privacy(el) {
   const ext = (label, href) => `<a href="${href}" target="_blank" rel="noopener">${esc(label)}</a>`;
   el.innerHTML = `${topbar('Privacy', { back: '#/settings' })}
   <div class="pad">
-    <p>Considra has no accounts, no cookies, no analytics and no ads. Everything you enter stays on your phone.</p>
+    <p>Considra has no accounts, no cookies, no analytics and no ads. Everything you enter stays on your phone, unless you send it somewhere yourself.</p>
 
     <h2>What stays on your phone</h2>
-    <p>Your coffees, recipes, waters, tastings and settings are kept in this browser’s storage on your phone. They are never sent anywhere, and nobody else, the developer included, can see them. They stay until you delete them, clear this site’s data in your browser, or uninstall the app.</p>
-    <p>Because nothing reaches anyone else, nobody can recover your data for you. Export a backup now and then.</p>
+    <p>Your coffees, recipes, waters, tastings and settings are kept in this browser’s storage on your phone. Considra never sends them anywhere, and nobody else, the developer included, can see them. They stay until you delete them, clear this site’s data in your browser, or uninstall the app.</p>
+    <p>Because nothing reaches anyone else, nobody can recover your data for you. Keep a backup: Settings can keep one up to date for you.</p>
     <p>The app also keeps a copy of its own files on your phone so it works offline. Both kinds of storage are needed for the app to work, and neither tracks you.</p>
 
     <h2>What leaves your phone</h2>
     <ul class="steps">
       <li><b>Loading the app.</b> The app’s files, its typeface included, come from GitHub Pages, run by GitHub, part of Microsoft. When you open the app online, it loads or checks for updates, and GitHub receives your IP address, as any web server would, and logs it for security. See ${ext('GitHub’s privacy statement', 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement')}.</li>
       <li><b>Links.</b> Source links, such as those on the Safe water page, open other websites, which have their own privacy rules.</li>
-      <li><b>Files you export.</b> Backups, research files and images you share are made on your phone. They go only where you send them.</li>
+      <li><b>Backups and other files.</b> Backups, research files and images you share are made on your phone and go only where you send them. The automatic backup writes to a file you choose; if that file is in a cloud folder such as Google Drive, that service keeps a copy under its own privacy rules.</li>
     </ul>
 
     <h2>Research data</h2>
