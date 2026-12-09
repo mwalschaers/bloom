@@ -36,7 +36,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 * The solver splits the target hardness into Ca and Mg by the chosen calcium share, subtracts what the base water already contributes, and converts the remaining millimoles into grams of the chosen salts (hydrates included).
 * Presets are the Barista Hustle "DIY water recipes redux" targets (Epsom salt + baking soda).
 
-Fonts: Barlow and Barlow Condensed (SIL Open Font License, see `fonts/OFL.txt`), served from `fonts/` as woff2 files (Latin and extended Latin, from Fontsource), so the app makes no requests to Google. The app icons are PNGs embedded in `manifest.webmanifest`.
+Fonts: Barlow and Barlow Condensed (SIL Open Font License, see `fonts/OFL.txt`), served from `fonts/` as woff2 files (Latin and extended Latin, from Fontsource), so the app makes no requests to Google. The app icons are PNG files in `icons/` (192 and 512 px, standard and maskable).
 
 ## Licence
 

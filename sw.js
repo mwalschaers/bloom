@@ -1,6 +1,6 @@
 // Offline cache for Considra. Bump VERSION whenever any file changes so phones pick up the update.
 // The fonts are part of the app; extended-Latin font files are cached the first time a page needs them.
-const VERSION = 'considra-1.14.0';
+const VERSION = 'considra-1.14.1';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',
