@@ -102,10 +102,10 @@ export function edit(el, id, params = {}) {
     <div class="grid2">${field('Method', select('method', d.method, METHODS.map((m) => [m, m])))}${field('Temperature', input('temp', d.temp, { type: 'number', unit: '°C' }))}</div>
     <div class="grid3">${field('Coffee', input('dose', d.dose, { type: 'number', unit: 'g' }))}${field('Ratio', input('ratio', d.ratio, { type: 'number', unit: '1:x' }))}${field('Water', input('_water', d._water && Math.round(d._water), { type: 'number', unit: 'g' }))}</div>
     <div class="grid2">${field('Grinder', input('grinder', d.grinder, { placeholder: 'e.g. Comandante' }))}${field('Grind setting', input('grind', d.grind, { placeholder: 'e.g. 24 clicks' }), 'A plain number lets the app suggest finer or coarser settings.')}</div>
-    <div class="grid2">${field('Filter', input('filter', d.filter, { placeholder: 'e.g. Sibarist Fast' }))}${field('Target time', input('targetTime', mmss(d.targetTime).replace('–', ''), { kind: 'time', placeholder: 'm:ss', inputmode: 'numeric' }))}</div>
+    <div class="grid2">${field('Filter', input('filter', d.filter, { placeholder: 'e.g. Sibarist Fast' }))}${field('Target time', input('targetTime', mmss(d.targetTime).replace('–', ''), { kind: 'time', placeholder: 'm:ss', inputmode: 'decimal' }), 'Type 3.15 or 3:15, or seconds.')}</div>
     <div class="grid2">${field('Coffee beans', select('beanId', d.beanId, beans))}${field('Water recipe', select('waterId', d.waterId, waters))}</div>
     <h2>Pours</h2>
-    <p class="hint">Times are from the start of the brew. Weights are what the scale should read after each pour.</p>
+    <p class="hint">Times are from the start of the brew: type 1.30 or 1:30, or seconds. Weights are what the scale should read after each pour.</p>
     <div data-live="pours"></div>
     <details class="tool"><summary>Generate a pour schedule</summary>
       ${field('Pattern', select('_gen.pattern', gen.pattern, [['even', 'Bloom, then equal pours'], ['46', '4:6 method (Kasuya)'], ['single', 'Bloom, then one pour']]))}
@@ -123,7 +123,7 @@ export function edit(el, id, params = {}) {
     const total = recipeWater(d);
     const off = total && last && Math.abs(last - total) >= 1;
     el.querySelector('[data-live=pours]').innerHTML = `<div class="pour-edit">${ps.map((p, i) => `<div class="pour-row">
-        <span class="with-unit">${`<input type="text" inputmode="numeric" data-bind="pours.${i}.t" data-type="time" value="${esc(mmss(p.t))}" aria-label="Time of pour ${i + 1}">`}</span>
+        <span class="with-unit">${`<input type="text" inputmode="decimal" data-bind="pours.${i}.t" data-type="time" value="${esc(mmss(p.t))}" aria-label="Time of pour ${i + 1}">`}</span>
         <span class="with-unit"><input type="text" inputmode="decimal" data-bind="pours.${i}.to" data-type="num" value="${esc(p.to ?? '')}" aria-label="Scale reading after pour ${i + 1}"><span class="unit">g</span></span>
         <input type="text" data-bind="pours.${i}.note" data-type="str" value="${esc(p.note || '')}" placeholder="Note" aria-label="Note for pour ${i + 1}">
         <button type="button" class="icon-btn" data-act="del-pour" data-i="${i}" aria-label="Remove pour ${i + 1}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>

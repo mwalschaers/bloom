@@ -13,12 +13,14 @@ export function mmss(s) {
   const neg = s < 0; s = Math.abs(Math.round(s));
   return (neg ? '−' : '') + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
 }
+// "2:30", "2.30" and "2,30" are 2 min 30 s (phone number pads often have no colon); a plain number is seconds
 export function parseTime(str) {
   if (str == null || str === '') return null;
   const s = String(str).trim();
-  if (/^\d+:\d{1,2}$/.test(s)) { const [m, x] = s.split(':').map(Number); return m * 60 + x; }
-  const n = parseFloat(s.replace(',', '.'));
-  return isFinite(n) ? n : null;
+  const m = s.match(/^(\d+)\s*[:.,]\s*(\d{1,2})$/);
+  if (m) return +m[1] * 60 + +m[2];
+  const n = parseFloat(s);
+  return /^\d+(\.\d+)?$/.test(s) && isFinite(n) ? n : null;
 }
 export const parseNum = (v) => { if (v === '' || v == null) return null; const n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : null; };
 
@@ -118,6 +120,11 @@ export function bindDraft(root, draft, onChange) {
     else if (k === 'bool') v = el.checked;
     setPath(draft, el.dataset.bind, v);
     onChange?.(el.dataset.bind, el);
+  });
+  root.addEventListener('change', (e) => {
+    const el = e.target.closest('[data-type="time"]');
+    const v = el && parseTime(el.value);
+    if (v != null) el.value = mmss(v);
   });
   root.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-act="chip"], button[data-act="seg"]');
