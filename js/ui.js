@@ -95,7 +95,7 @@ export function toast(msg, action) {
   t.hidden = false;
   if (action) t.querySelector('button').onclick = () => { t.hidden = true; action.run(); };
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), action ? 6000 : 2600);
+  toastTimer = setTimeout(() => (t.hidden = true), action?.ms || (action ? 6000 : 2600));
 }
 
 export const go = (hash) => { location.hash = hash; };
