@@ -1,6 +1,6 @@
 // Offline cache for Considra. Bump VERSION whenever any file changes so phones pick up the update.
 // The fonts are part of the app; extended-Latin font files are cached the first time a page needs them.
-const VERSION = 'considra-1.15.1';
+const VERSION = 'considra-1.15.2';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',
@@ -8,6 +8,8 @@ const FILES = [
   './fonts/barlow-latin-400-normal.woff2', './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-600-normal.woff2',
   './fonts/barlow-condensed-latin-500-normal.woff2', './fonts/barlow-condensed-latin-600-normal.woff2',
 ];
+
+const ROOT = new URL('./', location).pathname;
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))));
@@ -25,6 +27,9 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   if (req.mode === 'navigate') {
+    // Only the app's own page comes from the cache; any other address on the site
+    // (such as /.well-known/assetlinks.json) goes to the network as it is.
+    if (url.pathname !== ROOT && url.pathname !== ROOT + 'index.html') return;
     e.respondWith(caches.match('./index.html').then((r) => r || fetch(req)));
     return;
   }
