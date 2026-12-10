@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.walschaers.considra",
+      "sha256_cert_fingerprints": [
+        "CB:29:7B:2B:BD:16:67:9B:8B:44:38:C1:21:B2:42:00:69:CC:F0:62:D2:B5:5B:38:83:E5:17:CC:93:78:4F:6A"
+      ]
+    }
+  }
+]
