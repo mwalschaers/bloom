@@ -29,6 +29,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | `js/model.js` | Suggestions for the next brew (from how the cup felt and from EY/TDS) and recipe variants |
 | `js/insights.js`, `js/charts.js` | Brewing control chart, score vs any variable with a least-squares fit, flavour fingerprints, best recipes, waters and coffees |
 | `js/store.js`, `js/settings.js` | Storage, JSON backup export/import, privacy page |
+| `privacy.html` | A static copy of the privacy page, at coffee.walschaers.com/privacy.html, for Google Play; change it together with the page in `js/settings.js` |
 | `js/backup.js` | Automatic backup: writes a fresh backup over a file you chose once (File System Access API) when the app opens and the last one is older than the interval (default a week); a reminder where the browser can't write files |
 
 ## Chemistry notes
