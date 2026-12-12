@@ -4,7 +4,8 @@ import { esc, num, trim0, field, input, select, textarea, topbar, readout, empty
 import { SALTS, IONS, ION_LABEL, UNITS, TARGETS, compose, toUnit, fromUnit, concMgPerMl, concPerMlPerL, ionsFromHardness, MM, gh as ghOf, kh as khOf } from './chem.js';
 import { scatter, dataTable } from './charts.js';
 import { notFound } from './brew.js';
-import { BOTTLED, bottled } from './catalog.js';
+import { BOTTLED, bottled, TAP, tapWater, baseWaterName } from './catalog.js';
+import { shareLink } from './link.js';
 
 const unit = () => db.settings.unit || 'ppm';
 const u = (ppm, d = null) => trim0(toUnit(ppm, unit()), d ?? (unit() === 'ppm' ? 0 : 1));
@@ -23,7 +24,7 @@ const dropsTxt = (n) => (n === 1 ? '1 drop' : `${n} drops`);
 
 function subline(w, c) {
   const salts = c.salts.map((s) => SALTS[s.salt].label).join(', ');
-  const base = w.base?.kind && w.base.kind !== 'distilled' ? (bottled(w.base.brand)?.name || 'a base water') : '';
+  const base = w.base?.kind && w.base.kind !== 'distilled' ? (baseWaterName(w.base) || 'a base water') : '';
   if (!base) return salts || 'No additions';
   return salts ? `${salts}, on ${base}` : `${base}, as it comes`;
 }
@@ -118,7 +119,7 @@ export function waterAdvice(t, sug) {
 
   const pick = (role, k, dflt) => (w.mode === 'target' && w.target?.[k]) || eff.salts.map((s) => s.salt).find((s) => SALTS[s]?.role === role) || dflt;
   const mgSalt = pick('mg', 'mgSalt', 'epsom'), caSalt = pick('ca', 'caSalt', 'cacl2'), bufferSalt = pick('buffer', 'bufferSalt', 'nahco3');
-  const baseName = bottled(eff.base.brand)?.name || 'base water';
+  const baseName = baseWaterName(eff.base) || 'base water';
   const sl = (k) => (k === 'epsom' ? 'Epsom salt' : SALTS[k].label.toLowerCase());
   const items = [
     want.gh > 0 && `Harder water extracts more: GH ${u(c.gh)} to ${u(gh1)} ${uShort()}, with more ${sl(mgSalt)}`,
@@ -258,7 +259,7 @@ export function edit(el, id) {
     tgh: +trim0(toUnit(d.target.gh || 0, unit()), 2), tkh: +trim0(toUnit(d.target.kh || 0, unit()), 2),
     bgh: d.base.gh != null ? +trim0(toUnit(d.base.gh, unit()), 2) : null, bkh: d.base.kh != null ? +trim0(toUnit(d.base.kh, unit()), 2) : null,
     preset: '',
-    base: d.base.kind === 'label' && d.base.brand ? `brand:${d.base.brand}` : d.base.kind,
+    base: d.base.kind === 'label' && d.base.brand ? `brand:${d.base.brand}` : d.base.kind === 'label' && d.base.tap ? `tap:${d.base.tap}` : d.base.kind,
   };
   d._v = view;
 
@@ -267,7 +268,7 @@ export function edit(el, id) {
     <form class="pad form" onsubmit="return false">
       <div class="grid2">${field('Name', input('name', d.name, { placeholder: 'e.g. Light Mg water' }))}${field('Batch size', input('volume', d.volume, { type: 'number', unit: 'L' }))}</div>
       <h2>Starting water</h2>
-      ${field('Base', select('_v.base', view.base, [['distilled', 'Distilled or reverse-osmosis water'], ...BOTTLED.map((b) => [`brand:${b.id}`, `${b.name} (bottled)`]), ['label', 'Other bottled or tap water, from its label'], ['hardness', 'Tap water, from GH and KH (TH and TAC)']]))}
+      ${field('Base', select('_v.base', view.base, [['distilled', 'Distilled or reverse-osmosis water'], { group: 'Bottled water', options: BOTTLED.map((b) => [`brand:${b.id}`, b.name]) }, { group: 'Tap water', options: [...TAP.map((t) => [`tap:${t.id}`, `${t.name} (city average)`]), ['hardness', 'From GH and KH (TH and TAC)']] }, { group: 'Any other water', options: [['label', 'From its mineral values (mg/L)']] }], { label: 'Base' }))}
       <div data-live="base"></div>
       <h2>Minerals</h2>
       <p class="hint">Use food-grade salts only, and keep made water in the fridge. <a href="#/water/info">Safe water</a> says which to buy and how to store it.</p>
@@ -276,7 +277,7 @@ export function edit(el, id) {
       ${field('Notes', textarea('notes', d.notes, 'Where you buy the salts, how you store it, how it tastes'))}
     </form>
     <section class="result" data-live="result"></section>
-    ${orig ? '<div class="pad"><div class="actions-row end"><button type="button" class="btn danger" data-act="delete">Delete water</button></div></div>' : ''}`;
+    ${orig ? '<div class="pad"><div class="actions-row end"><button type="button" class="btn" data-act="share-link">Share water</button><button type="button" class="btn danger" data-act="delete">Delete water</button></div></div>' : ''}`;
     renderBase(); renderMode(); renderResult();
   };
 
@@ -285,8 +286,14 @@ export function edit(el, id) {
     if (b.kind === 'distilled') { box.innerHTML = ''; return; }
     const frac = field('Share of the batch', input('base.fraction', b.fraction, { type: 'number', unit: '%' }), 'The rest is distilled water. Use less than 100 % to dilute hard water.');
     if (b.kind === 'label') {
-      const br = bottled(b.brand);
-      box.innerHTML = `${frac}<p class="hint">${br ? `Values from the ${esc(br.name)} label, in mg/L. Change them if your bottle says otherwise.` : 'Copy the mineral values from the label, in mg/L.'}</p><div class="grid3">${IONS.map((i) => field(ION_LABEL[i], input(`base.ions.${i}`, b.ions?.[i], { type: 'number', unit: 'mg/L' }))).join('')}</div>`;
+      const br = bottled(b.brand), tp = !br && tapWater(b.tap);
+      let note = br ? `Values from the ${esc(br.name)} label, in mg/L. Change them if your bottle says otherwise.` : 'Copy the mineral values from the label, in mg/L.';
+      if (tp) {
+        const neat = compose({ mode: 'salts', base: { kind: 'label', fraction: 100, ions: tp.ions }, salts: [] });
+        note = `${esc(tp.name)} tap water: ${esc(tp.source)}, in mg/L. On its own it has a GH of about ${u(neat.gh)} and a KH of about ${u(neat.kh)} ${uShort()}, far harder than brewing water, so use a small share and make up the rest with distilled water.</p>
+          <p class="hint">${esc(tp.range)} Your water bill gives the values for your area; change them below if they differ. Tap water also carries a trace of chlorine, which a carbon filter jug takes out.`;
+      }
+      box.innerHTML = `${frac}<p class="hint">${note}</p><div class="grid3">${IONS.map((i) => field(ION_LABEL[i], input(`base.ions.${i}`, b.ions?.[i], { type: 'number', unit: 'mg/L' }))).join('')}</div>`;
     } else {
       box.innerHTML = `${frac}<div class="grid2">${field('GH or TH', input('_v.bgh', view.bgh, { type: 'number', unit: uShort() }))}${field('KH or TAC', input('_v.bkh', view.bkh, { type: 'number', unit: uShort() }))}</div>${field('Calcium share of the hardness', input('base.caShare', b.caShare, { type: 'number', unit: '%' }), 'Tap water is mostly calcium. 70 % is a reasonable guess if you don’t know.')}`;
     }
@@ -345,7 +352,7 @@ export function edit(el, id) {
     }
     const dropsNoWeight = d.mode === 'salts' && (d.salts || []).some((s) => s.conc && s.unit === 'drops' && !dropW(get('concentrates', s.conc)));
     const baseL = d.base.kind !== 'distilled' ? (v * (d.base.fraction ?? 100)) / 100 : 0;
-    const baseName = esc(bottled(d.base.brand)?.name || 'your base water');
+    const baseName = esc(baseWaterName(d.base) || 'your base water');
     const usesConc = d.mode === 'salts' && (d.salts || []).some((s) => s.conc);
     const ionRows = IONS.map((i) => [ION_LABEL[i], `${trim0(c.ions[i], 1)} mg/L`, c.base[i] > 0.05 ? `${trim0(c.base[i], 1)} mg/L` : '']);
     const caPct = c.gh > 0 ? (100 * (c.ions.Ca / MM.Ca)) / (c.gh / 100.087) : null;
@@ -371,8 +378,17 @@ export function edit(el, id) {
       if (v.startsWith('brand:')) {
         const br = bottled(v.slice(6));
         Object.assign(d.base, { kind: 'label', brand: br.id, ions: { ...br.ions } });
+        delete d.base.tap;
         if (!d.name) { d.name = `${br.name} based`; el.querySelector('[data-bind=name]').value = d.name; }
-      } else { d.base.kind = v; delete d.base.brand; }
+      } else if (v.startsWith('tap:')) {
+        // city tap water is far harder than brewing water, so start from a fifth of the batch
+        const tp = tapWater(v.slice(4));
+        const fromOther = !(d.base.kind === 'label' && d.base.tap);
+        Object.assign(d.base, { kind: 'label', tap: tp.id, ions: { ...tp.ions } });
+        delete d.base.brand;
+        if (fromOther && (d.base.fraction ?? 100) === 100) d.base.fraction = 20;
+        if (!d.name) { d.name = `${tp.name} tap water based`; el.querySelector('[data-bind=name]').value = d.name; }
+      } else { d.base.kind = v; delete d.base.brand; delete d.base.tap; }
       renderBase();
     }
     if (k === 'mode') {
@@ -434,6 +450,7 @@ export function edit(el, id) {
       if (!out.name) out.name = 'Water';
       const saved = upsert('waters', out); toast('Water saved'); go(`#/water/${saved.id}`);
     }
+    if (a === 'share-link') shareLink(d, 'water');
     if (a === 'delete' && confirm(`Delete "${d.name || 'this water'}"?`)) { remove('waters', orig.id); go('#/water'); }
   });
 }

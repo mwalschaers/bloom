@@ -7,7 +7,7 @@ import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.15.2';
+export const VERSION = '1.16.0';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
@@ -119,7 +119,7 @@ export function view(el) {
 
 // Privacy: what stays on the phone, what leaves it, and who answers questions.
 // Keep this true: update it before any change that sends data anywhere (research sharing, analytics).
-const PRIVACY_UPDATED = '9 December 2026';
+const PRIVACY_UPDATED = '12 December 2026';
 const CONTACT = 'considra@walschaers.com';
 
 export function privacy(el) {
@@ -138,6 +138,7 @@ export function privacy(el) {
       <li><b>Loading the app.</b> The app’s files, its typeface included, come from GitHub Pages, run by GitHub, part of Microsoft. When you open the app online, it loads or checks for updates, and GitHub receives your IP address, as any web server would, and logs it for security. See ${ext('GitHub’s privacy statement', 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement')}.</li>
       <li><b>Links.</b> Source links, such as those on the Safe water page, open other websites, which have their own privacy rules.</li>
       <li><b>Backups and other files.</b> Backups, research files and images you share are made on your phone and go only where you send them. The automatic backup writes to a file you choose; if that file is in a cloud folder such as Google Drive, that service keeps a copy under its own privacy rules.</li>
+      <li><b>Share links.</b> When you share a recipe, its settings travel inside the link itself, after the # sign, which browsers never send to the website. Only the people you send the link to can read it, and opening it saves nothing until they choose to. Coffees, tastings and anything about you stay out of it.</li>
     </ul>
 
     <h2>Research data</h2>

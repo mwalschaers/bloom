@@ -63,8 +63,10 @@ export function input(bind, value, { type = 'text', unit = '', placeholder = '',
   const control = `<input type="${t}" data-bind="${bind}" data-type="${kind || (isNum ? 'num' : 'str')}" value="${esc(value ?? '')}" ${im ? `inputmode="${im}"` : ''} ${placeholder ? `placeholder="${esc(placeholder)}"` : ''} ${isNum ? 'autocomplete="off"' : ''}>`;
   return unit ? `<span class="with-unit">${control}<span class="unit">${esc(unit)}</span></span>` : control;
 }
+// options: [value, label] pairs, or { group, options } for a titled group of them
 export function select(bind, value, options, { kind = 'str', label = '' } = {}) {
-  return `<select data-bind="${bind}" data-type="${kind}"${label ? ` aria-label="${esc(label)}"` : ''}>${options.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  const opt = ([v, l]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(l)}</option>`;
+  return `<select data-bind="${bind}" data-type="${kind}"${label ? ` aria-label="${esc(label)}"` : ''}>${options.map((o) => (Array.isArray(o) ? opt(o) : `<optgroup label="${esc(o.group)}">${o.options.map(opt).join('')}</optgroup>`)).join('')}</select>`;
 }
 export function textarea(bind, value, placeholder = '') {
   return `<textarea data-bind="${bind}" data-type="str" rows="3" placeholder="${esc(placeholder)}">${esc(value ?? '')}</textarea>`;

@@ -77,7 +77,7 @@ The composition is **calculated** by the app from bottle labels or a tap-water r
 
 | Field | Type | Unit | Meaning |
 | --- | --- | --- | --- |
-| `base` | string | | `distilled`; `bottled:<brand>` for a bottled water from the app's list (montcalm, mont-roucous, spa-reine, volvic, wattwiller, evian); `label` for another water entered from its label; `tap-from-gh-kh` for tap water entered as hardness and alkalinity. |
+| `base` | string | | `distilled`; `bottled:<brand>` for a bottled water from the app's list (montcalm, mont-roucous, spa-reine, volvic, wattwiller, evian); `tap:<city>` for a city's tap water from the app's list (paris); `label` for another water entered from its mineral values; `tap-from-gh-kh` for tap water entered as hardness and alkalinity. |
 | `base_share_pct` | number | % | Share of the batch that is base water; the rest is distilled water. |
 | `mode` | string | | `target-gh-kh` (salts calculated to hit a target) or `own-salts` (salts entered by the user). |
 | `salts_mg_per_l` | list | mg/L | Added salts: `salt` (epsom, mgcl2, cacl2, cacl2a, gypsum, nahco3, khco3), `formula`, `mg_per_l`. Hydrated forms are counted with their water of crystallisation. |

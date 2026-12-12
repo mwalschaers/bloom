@@ -4,7 +4,7 @@ import { db, get, save } from './store.js';
 import { NOTES, CVA, cvaScore, noteInfo } from './lexicon.js';
 import { IONS, SALTS } from './chem.js';
 import { composeWater, effective } from './water.js';
-import { bottled } from './catalog.js';
+import { bottled, tapWater } from './catalog.js';
 import { extractionYield, daysOffRoast, restInfo, recipeWater } from './model.js';
 
 export const SCHEMA = 'considra-research/0.2';
@@ -38,7 +38,7 @@ function waterRecord(w) {
   if (!w) return null;
   const eff = effective(w), c = composeWater(w);
   const b = eff.base || { kind: 'distilled' };
-  const base = b.kind === 'distilled' ? 'distilled' : b.kind === 'hardness' ? 'tap-from-gh-kh' : bottled(b.brand) ? `bottled:${b.brand}` : 'label';
+  const base = b.kind === 'distilled' ? 'distilled' : b.kind === 'hardness' ? 'tap-from-gh-kh' : bottled(b.brand) ? `bottled:${b.brand}` : tapWater(b.tap) ? `tap:${b.tap}` : 'label';
   return {
     base,
     base_share_pct: b.kind === 'distilled' ? 0 : num(b.fraction ?? 100, 0),

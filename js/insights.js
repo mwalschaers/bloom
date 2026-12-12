@@ -4,7 +4,7 @@ import { esc, num, trim0, topbar, readout, empty, select, bindDraft, fmtDate, ho
 import { scatter, chartBlock, dataTable, overallClass, OVERALL_STEPS } from './charts.js';
 import { beanLabel, beanName, beanShort, recipeName, waterName, extractionYield, tastingScore, tastingOverall, restDays, waterFor } from './model.js';
 import { fingerprintBlock, categoryBlock, profileBlock } from './analysis.js';
-import { toUnit, UNITS } from './chem.js';
+import { toUnit, UNITS, MM } from './chem.js';
 
 const state = { bean: '', period: 'all', x: 'ratio', y: 'score' };
 
@@ -17,6 +17,7 @@ const XVARS = {
   tds: ['TDS (%)', (t) => t.brew?.tds],
   gh: ['Water GH', (t) => { const c = waterFor(t); return c ? toUnit(c.gh, db.settings.unit || 'ppm') : null; }],
   kh: ['Water KH', (t) => { const c = waterFor(t); return c ? toUnit(c.kh, db.settings.unit || 'ppm') : null; }],
+  ca: ['Water calcium share of GH (%)', (t) => { const c = waterFor(t); return c && c.gh > 0.5 ? (100 * (c.ions.Ca / MM.Ca)) / (c.gh / 100.087) : null; }],
   rest: ['Rest days', restDays],
   grind: ['Grind setting (number)', (t) => { const g = String(t.brew?.grind ?? '').match(/-?\d+(?:[.,]\d+)?/); return g ? parseFloat(g[0].replace(',', '.')) : null; }],
   acidity: ['Acidity intensity (0–5)', (t) => t.intensity?.acidity],

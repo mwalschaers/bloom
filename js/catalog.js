@@ -12,6 +12,16 @@ export const BOTTLED = [
 ];
 export const bottled = (id) => BOTTLED.find((b) => b.id === id);
 
+// Tap water of a few cities: typical values in mg/L. They vary by district and month, so the app says so and lets you edit them.
+// Paris: Eau de Paris's published average (laboratory analyses). The ARS's monthly checks in 2025 and 2026 found a hardness
+// of 25 to 29 °f depending on district and month (cdn.paris.fr reports by distribution unit).
+export const TAP = [
+  { id: 'paris', name: 'Paris', source: 'Eau de Paris average', range: 'The ARS’s monthly checks in 2025 and 2026 found a hardness between 25 and 29 °f, depending on district and month.', ions: { Ca: 90, Mg: 6, Na: 10, K: 2, HCO3: 220, SO4: 30, Cl: 20 } },
+];
+export const tapWater = (id) => TAP.find((t) => t.id === id);
+// The name to show for a base water, or '' when it has none (distilled, or values typed in by hand)
+export const baseWaterName = (b) => (b?.brand && bottled(b.brand)?.name) || (b?.tap && tapWater(b.tap) ? `${tapWater(b.tap).name} tap water` : '');
+
 export const COUNTRIES = [
   'Ethiopia', 'Kenya', 'Rwanda', 'Burundi', 'Uganda', 'Tanzania', 'DR Congo', 'Malawi', 'Zambia', 'Yemen',
   'Colombia', 'Brazil', 'Peru', 'Bolivia', 'Ecuador', 'Panama', 'Costa Rica', 'Guatemala', 'Honduras', 'El Salvador',

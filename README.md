@@ -22,8 +22,9 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | File | What it does |
 | --- | --- |
 | `js/brew.js` | Recipes, live scaling, pour-schedule generator (even pours, 4:6), brew timer with vibration and wake lock |
-| `js/water.js`, `js/chem.js` | Water from target GH/KH (solver) or from your own salts and concentrates; base water from a label or from GH/KH (TH/TAC); units ppm CaCO₃, °f, °dH; a Safe water page on food-grade salts and storing low-mineral water |
+| `js/water.js`, `js/chem.js` | Water from target GH/KH (solver) or from your own salts and concentrates; base water from a label or from GH/KH (TH/TAC); units ppm CaCO₃, °f, °dH; Paris tap water (city average) as a starting water; a Safe water page on food-grade salts and storing low-mineral water |
 | `js/radar.js` | Flavour radar on the tasting page: strength per flavour direction (0–5, from note intensities), zero on an inner ring, the coffee's average dashed |
+| `js/link.js` | Share links: a brew or water recipe packed after the # of a link (never sent to the server); opening one shows the recipe and saves it only when asked |
 | `js/share.js` | Share a tasting as an image, drawn on the phone: Instagram post (4:5) or Story (9:16), with switches for the score, recipe and water |
 | `js/taste.js`, `js/lexicon.js` | Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |
 | `js/model.js` | Suggestions for the next brew (from how the cup felt and from EY/TDS) and recipe variants |

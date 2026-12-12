@@ -3,6 +3,7 @@ import { db, get, upsert, remove } from './store.js';
 import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, parseNum } from './ui.js';
 import { pourChart } from './charts.js';
 import { METHODS, newRecipe, recipeWater, beanName, beanShort, waterName, recipeDiff, tastingsFor, tastingScore, tastingOverall, variantOf } from './model.js';
+import { shareLink } from './link.js';
 
 const ratioTxt = (r) => (r ? `1:${trim0(r, 2)}` : '–');
 
@@ -65,12 +66,13 @@ export function detail(el, id) {
     ${parent ? `<h2>Changes from <a href="#/brew/${parent.id}">${esc(parent.name || parent.method)}</a></h2>${diffList(recipeDiff(parent, r))}` : ''}
     ${kids.length ? `<h2>Variants</h2><ul class="rows compact">${kids.map((k) => `<li><a class="row" href="#/brew/${k.id}"><div class="row-main"><span class="row-title">${esc(k.name)}</span><span class="row-sub">${esc(recipeDiff(r, k).map((d) => `${d[0]} ${d[2]}`).join(', ') || 'no changes yet')}</span></div></a></li>`).join('')}</ul>` : ''}
     ${ts.length ? `<h2>Tastings</h2><ul class="rows compact">${ts.map((t) => `<li><a class="row" href="#/taste/${t.id}"><div class="row-main"><span class="row-title">${esc(fmtDate(t.date))}</span><span class="row-sub">${esc(beanName(t.beanId) || '')}</span></div><div class="row-side score">${tastingScore(t) ?? (tastingOverall(t) ? `${tastingOverall(t)}/9` : '')}</div></a></li>`).join('')}</ul>` : ''}
-    <div class="actions-row end"><button type="button" class="btn" data-act="variant">Make a variant</button><button type="button" class="btn danger" data-act="delete">Delete</button></div>
+    <div class="actions-row end"><button type="button" class="btn" data-act="share-link">Share recipe</button><button type="button" class="btn" data-act="variant">Make a variant</button><button type="button" class="btn danger" data-act="delete">Delete</button></div>
   </div>`;
   live();
   bindDraft(el, s, (path) => { if (path === 'dose' || path === 'ratio') live(); });
   el.addEventListener('click', (e) => {
     const a = e.target.closest('[data-act]')?.dataset.act;
+    if (a === 'share-link') shareLink(r, 'recipe');
     if (a === 'variant') { const v = upsert('recipes', variantOf(r)); go(`#/brew/${v.id}/edit`); }
     if (a === 'save-variant') { const v = upsert('recipes', variantOf(r, { dose: s.dose, ratio: s.ratio })); toast(`Saved as ${v.name}`); go(`#/brew/${v.id}`); }
     if (a === 'delete' && confirm(`Delete "${r.name || r.method}"? Tastings keep their notes but lose the link to this recipe.`)) { remove('recipes', r.id); go('#/brew'); }
