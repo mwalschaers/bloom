@@ -5,6 +5,8 @@ import { compose } from './chem.js';
 import { daysBetween } from './ui.js';
 
 export const METHODS = ['V60', 'Kalita Wave', 'Origami', 'Orea', 'Chemex', 'April', 'Hario Switch', 'Clever', 'AeroPress', 'French press', 'Batch brew', 'Espresso', 'Moka pot', 'Cold brew', 'Other'];
+// Café cups can also be café styles made on an espresso machine
+export const CAFE_METHODS = METHODS.flatMap((m) => (m === 'Espresso' ? [m, 'Spro', 'Filter shot'] : [m]));
 export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Carbonic maceration', 'Wet-hulled', 'Co-fermented', 'Experimental', 'Other'];
 export const ROASTS = ['Ultra-light', 'Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
 

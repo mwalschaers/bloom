@@ -2,7 +2,7 @@
 import { db, get, upsert, remove, uid } from './store.js';
 import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, nowLocal, chips, scale } from './ui.js';
 import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDITY_FEEL, MOUTHFEEL, FINISH, FINISH_LENGTH, PHASES, cvaScore, noteInfo, searchNotes, slug } from './lexicon.js';
-import { METHODS, beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo, cafeLabel, cupCoffee, cupCoffeeFull } from './model.js';
+import { CAFE_METHODS, beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo, cafeLabel, cupCoffee, cupCoffeeFull } from './model.js';
 import { datalists } from './catalog.js';
 import { dotplot } from './charts.js';
 import { notFound } from './brew.js';
@@ -37,7 +37,7 @@ function blank(params) {
     notes: [], intensity: {}, acidityKind: [], acidityFeel: [], mouthfeel: [], finishLength: null, finish: [],
     extraction: null, strength: null, scores: {}, cooling: '', comment: '',
   };
-  if (params.at === 'cafe') t.cafe = { name: params.cafe || '', city: params.city || '', coffee: params.coffee || '', roaster: params.roaster || '', method: METHODS.includes(params.method) ? params.method : '' };
+  if (params.at === 'cafe') t.cafe = { name: params.cafe || '', city: params.city || '', coffee: params.coffee || '', roaster: params.roaster || '', method: CAFE_METHODS.includes(params.method) ? params.method : '' };
   else if (t.recipeId) prefill(t, true);
   return t;
 }
@@ -140,7 +140,7 @@ export function edit(el, id, params = {}) {
       box.innerHTML = `${field('Café', input('cafe.name', c.name, { list: 'dl-cafes' }))}
         ${field('City', input('cafe.city', c.city, { list: 'dl-cities' }))}
         <div class="grid2">${field('Coffee', input('cafe.coffee', c.coffee, { placeholder: 'e.g. Ethiopia Guji' }))}${field('Roaster', input('cafe.roaster', c.roaster, { list: 'dl-roasters' }))}</div>
-        ${field('Method', select('cafe.method', c.method, [['', 'Not noted'], ...METHODS.map((m) => [m, m])]))}
+        ${field('Method', select('cafe.method', c.method, [['', 'Not noted'], ...CAFE_METHODS.map((m) => [m, m])]))}
         ${myBeans.length ? field('One of your coffees?', select('beanId', d.beanId, [['', 'No'], ...myBeans]), 'If the café serves a coffee you also have, pick it to see these cups with your own.') : ''}
         <div data-live="freezer"></div>`;
     } else {
