@@ -26,10 +26,10 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | `js/radar.js` | Flavour radar on the tasting page: strength per flavour direction (0–5, from note intensities), zero on an inner ring, the coffee's average dashed |
 | `js/link.js` | Share links: a brew or water recipe packed into a few hundred bytes after the # of a link (never sent to the server), shown as a QR code too; opening one shows the recipe and saves it only when asked |
 | `js/qr.js` | QR code encoder (byte mode, versions 1–40), drawn as SVG |
-| `js/share.js` | Share a tasting as an image, drawn on the phone: Instagram post (4:5) or Story (9:16), with switches for the score, recipe and water |
-| `js/taste.js`, `js/lexicon.js` | Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |
+| `js/share.js` | Share a tasting as an image, drawn on the phone: Instagram post (4:5) or Story (9:16), with switches for the score, recipe, water and café |
+| `js/taste.js`, `js/lexicon.js` | Tastings brewed at home or poured at a café (café, city, coffee, roaster and method; brew details optional). Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |
 | `js/model.js` | Suggestions for the next brew (from how the cup felt and from EY/TDS) and recipe variants |
-| `js/insights.js`, `js/charts.js` | Brewing control chart, score vs any variable with a least-squares fit, flavour fingerprints, best recipes, waters and coffees |
+| `js/insights.js`, `js/charts.js` | Brewing control chart, score vs any variable with a least-squares fit, flavour fingerprints, best recipes, waters and coffees; your own brews, café cups or both, and best cafés |
 | `js/store.js`, `js/settings.js` | Storage, JSON backup export/import, privacy page |
 | `privacy.html` | A static copy of the privacy page, at coffee.walschaers.com/privacy.html, for Google Play; change it together with the page in `js/settings.js` |
 | `js/backup.js` | Automatic backup: writes a fresh backup over a file you chose once (File System Access API) when the app opens and the last one is older than the interval (default a week); a reminder where the browser can't write files |

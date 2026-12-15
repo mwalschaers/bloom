@@ -16,7 +16,7 @@ Version 0.2 is a draft. Nothing is sent anywhere yet; the file stays with whoeve
 - **No exact times.** Only the year and month of a tasting (`month`). Roast freshness is given as day counts, not as dates.
 - **No device or account data.**
 - **Pseudonymous IDs.** `contributor_id` is a random identifier created once on the phone. `record_id` is a hash of a secret kept on the phone and the tasting, so it is stable across exports but cannot be traced back. The app's internal IDs, which encode a timestamp, are never exported. Both values travel with the app's backups, so they stay the same on a new phone.
-- **Example data is never exported**, and tastings without flavour notes, scores or extraction feel are skipped.
+- **Example data and café cups are never exported**, and tastings without flavour notes, scores or extraction feel are skipped. A café cup (logged at a café since app version 1.18.0) has no recipe or water of the user's own, and its café and city would say where the user has been.
 - **User-entered labels** that describe the coffee and equipment (roaster, origin, region, producer, variety, grinder, grind, filter) are kept, trimmed to 60 characters. They describe products, not people, but they are typed by hand: check them before publishing a combined dataset.
 
 ## Record fields (JSON)

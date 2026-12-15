@@ -4,7 +4,7 @@ import { cvaScore } from './lexicon.js';
 import { compose } from './chem.js';
 import { daysBetween } from './ui.js';
 
-export const METHODS = ['V60', 'Kalita Wave', 'Origami', 'Orea', 'Chemex', 'April', 'Hario Switch', 'Clever', 'AeroPress', 'French press', 'Espresso', 'Moka pot', 'Cold brew', 'Other'];
+export const METHODS = ['V60', 'Kalita Wave', 'Origami', 'Orea', 'Chemex', 'April', 'Hario Switch', 'Clever', 'AeroPress', 'French press', 'Batch brew', 'Espresso', 'Moka pot', 'Cold brew', 'Other'];
 export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Carbonic maceration', 'Wet-hulled', 'Co-fermented', 'Experimental', 'Other'];
 export const ROASTS = ['Ultra-light', 'Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
 
@@ -22,6 +22,15 @@ export const beanLabel = (b) => (b ? [b.roaster, b.name].filter(Boolean).join(' 
 export const beanName = (id) => beanLabel(get('beans', id));
 export const beanShort = (id) => { const b = get('beans', id); return b ? b.name || b.roaster || 'Unnamed coffee' : ''; };
 export const recipeName = (id) => { const r = get('recipes', id); return r ? r.name || r.method || 'Recipe' : ''; };
+
+// Café cups: a tasting with t.cafe = { name, city, coffee, roaster, method } was poured at a café, not brewed at home.
+// The coffee is one of your own (beanId) or what the café served, typed on the tasting.
+export const isCafe = (t) => !!(t && t.cafe);
+export const cafeLabel = (c) => (c ? [c.name, c.city].filter(Boolean).join(', ') : '');
+export const cupCoffee = (t) => beanShort(t?.beanId) || (t?.cafe?.coffee || '');
+export const cupCoffeeFull = (t) => beanName(t?.beanId) || (t?.cafe ? [t.cafe.roaster, t.cafe.coffee].filter(Boolean).join(' – ') : '');
+// A label for charts and lists: the coffee, else the café
+export const cupLabel = (t) => cupCoffeeFull(t) || (t?.cafe ? `A cup at ${t.cafe.name || 'a café'}` : '');
 export const waterName = (id) => { const w = get('waters', id); return w ? w.name || 'Water' : ''; };
 
 export function tastingScore(t) { return cvaScore(t?.scores); }

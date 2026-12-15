@@ -2,7 +2,8 @@
 import { db, get, upsert, remove, uid } from './store.js';
 import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, nowLocal, chips, scale } from './ui.js';
 import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDITY_FEEL, MOUTHFEEL, FINISH, FINISH_LENGTH, PHASES, cvaScore, noteInfo, searchNotes, slug } from './lexicon.js';
-import { beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo } from './model.js';
+import { METHODS, beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo, cafeLabel, cupCoffee, cupCoffeeFull } from './model.js';
+import { datalists } from './catalog.js';
 import { dotplot } from './charts.js';
 import { notFound } from './brew.js';
 import { waterAdvice } from './water.js';
@@ -20,11 +21,13 @@ export function list(el) {
   ${ts.length ? `<ul class="rows">${ts.map((t) => {
     const top = [...(t.notes || [])].sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).slice(0, 4).map((n) => noteInfo(n.id, db.customNotes));
     const sc = tastingScore(t);
-    return `<li><a class="row" href="#/taste/${t.id}">${flavourRing(cupFamilies(t, db.customNotes), { size: 40, stroke: 6 })}<div class="row-main"><span class="row-title">${esc(beanShort(t.beanId) || 'Unknown coffee')}</span>
-      <span class="row-meta"><span>${esc(fmtDate(t.date))}</span>${t.recipeId ? `<span>${esc(recipeName(t.recipeId))}</span>` : ''}</span>
+    const coffee = cupCoffee(t);
+    const where = t.cafe ? (coffee ? `at ${cafeLabel(t.cafe)}` : t.cafe.city) : recipeName(t.recipeId);
+    return `<li><a class="row" href="#/taste/${t.id}">${flavourRing(cupFamilies(t, db.customNotes), { size: 40, stroke: 6 })}<div class="row-main"><span class="row-title">${esc(coffee || (t.cafe ? `At ${t.cafe.name || 'a café'}` : 'Unknown coffee'))}</span>
+      <span class="row-meta"><span>${esc(fmtDate(t.date))}</span>${where ? `<span>${esc(where)}</span>` : ''}${t.cafe?.method ? `<span>${esc(t.cafe.method)}</span>` : ''}</span>
       ${top.length ? `<span class="row-notes">${top.map((n) => `<span>${famIcon(n.cat, 'fi sm')}${esc(n.label)}</span>`).join('')}</span>` : ''}</div>
       <div class="row-side score">${sc != null ? sc : tastingOverall(t) ? `${tastingOverall(t)}/9` : ''}</div></a></li>`;
-  }).join('')}</ul>` : empty('Log each cup: what you tasted, how it felt, and a score. Over time the Insights tab shows which recipes and waters work best for each coffee.', '<a class="btn primary" href="#/taste/new">New tasting</a>')}`;
+  }).join('')}</ul>` : empty('Log each cup, brewed at home or poured at a café: what you tasted, how it felt, and a score. Over time the Insights tab shows which recipes and waters work best for each coffee.', '<a class="btn primary" href="#/taste/new">New tasting</a>')}`;
 }
 
 function blank(params) {
@@ -34,7 +37,8 @@ function blank(params) {
     notes: [], intensity: {}, acidityKind: [], acidityFeel: [], mouthfeel: [], finishLength: null, finish: [],
     extraction: null, strength: null, scores: {}, cooling: '', comment: '',
   };
-  if (t.recipeId) prefill(t, true);
+  if (params.at === 'cafe') t.cafe = { name: params.cafe || '', city: params.city || '', coffee: params.coffee || '', roaster: params.roaster || '', method: METHODS.includes(params.method) ? params.method : '' };
+  else if (t.recipeId) prefill(t, true);
   return t;
 }
 
@@ -55,9 +59,13 @@ export function edit(el, id, params = {}) {
   if (id && !orig) return notFound(el);
   const d = orig ? clone(orig) : blank(params);
   d.brew ||= {}; d.scores ||= {}; d.intensity ||= {}; d.notes ||= [];
+  d.where = d.cafe ? 'cafe' : 'home';
+  let stash = d.cafe || null; // café details survive a switch to home and back
   const pick = { cat: '', q: '', scaOnly: false };
 
-  const beans = [['', 'Choose a coffee'], ...db.beans.filter((b) => !b.archived || b.id === d.beanId).map((b) => [b.id, beanLabel(b)])];
+  const myBeans = db.beans.filter((b) => !b.archived || b.id === d.beanId).map((b) => [b.id, beanLabel(b)]);
+  const beans = [['', 'Choose a coffee'], ...myBeans];
+  const cafeCups = db.tastings.filter((t) => t.cafe && t.id !== d.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const recipes = [['', 'None'], ...db.recipes.map((r) => [r.id, r.name || r.method])];
   const waters = [['', 'None'], ...db.waters.map((w) => [w.id, w.name || 'Water'])];
 
@@ -65,11 +73,10 @@ export function edit(el, id, params = {}) {
   <form class="pad form" onsubmit="return false">
     <section class="block">
       <h2>The cup</h2>
+      <div class="struct"><div class="struct-head"><span>Where</span></div>${scale('where', d.where, ['home', 'cafe'], { labels: ['Brewed at home', 'At a café'], required: true, label: 'Where you had this cup' })}</div>
       ${field('When', input('date', d.date, { type: 'datetime-local' }))}
-      ${field('Coffee', select('beanId', d.beanId, beans), db.beans.length ? '' : 'No coffees yet. <a href="#/beans/new">Add one first</a>, or log this cup without it.')}
-      <div data-live="freezer"></div>
-      <div class="grid2">${field('Recipe', select('recipeId', d.recipeId, recipes))}${field('Water', select('waterId', d.waterId, waters))}</div>
-      <details class="tool" ${orig || d.recipeId ? 'open' : ''}><summary>Brew details and measurements</summary><div data-live="brew"></div></details>
+      <div data-live="where"></div>
+      <details class="tool" ${orig || d.recipeId ? 'open' : ''}><summary data-live="brew-sum">Brew details and measurements</summary><div data-live="brew"></div></details>
     </section>
 
     <section class="block">
@@ -96,7 +103,7 @@ export function edit(el, id, params = {}) {
 
     <section class="block">
       <h2>Extraction and strength</h2>
-      <p class="hint">How the cup felt. The app turns this into a suggestion for your next brew.</p>
+      <p class="hint" data-live="ext-hint">How the cup felt. The app turns this into a suggestion for your next brew.</p>
       <div class="struct"><div class="struct-head"><span>Extraction</span></div>${scale('extraction', d.extraction, [-2, -1, 0, 1, 2], { labels: EXT_LABELS, cls: 'words', label: 'Extraction' })}</div>
       <div class="struct"><div class="struct-head"><span>Strength</span></div>${scale('strength', d.strength, [-2, -1, 0, 1, 2], { labels: STR_LABELS, cls: 'words', label: 'Strength' })}</div>
     </section>
@@ -125,6 +132,25 @@ export function edit(el, id, params = {}) {
     const box = el.querySelector('[data-live=freezer]'), bean = get('beans', d.beanId), day = (d.date || '').slice(0, 10);
     if (!bean?.frozenDate || !day || day < bean.frozenDate) { delete d.fromFreezer; box.innerHTML = ''; return; }
     box.innerHTML = `<label class="switch"><input type="checkbox" data-bind="fromFreezer" data-type="bool" ${d.fromFreezer !== false ? 'checked' : ''}> <span>From the freezer</span></label><p class="hint" data-live="rest">${esc(restHint())}</p>`;
+  };
+  const renderWhere = () => {
+    const box = el.querySelector('[data-live=where]');
+    if (d.cafe) {
+      const c = d.cafe;
+      box.innerHTML = `${field('Café', input('cafe.name', c.name, { list: 'dl-cafes' }))}
+        ${field('City', input('cafe.city', c.city, { list: 'dl-cities' }))}
+        <div class="grid2">${field('Coffee', input('cafe.coffee', c.coffee, { placeholder: 'e.g. Ethiopia Guji' }))}${field('Roaster', input('cafe.roaster', c.roaster, { list: 'dl-roasters' }))}</div>
+        ${field('Method', select('cafe.method', c.method, [['', 'Not noted'], ...METHODS.map((m) => [m, m])]))}
+        ${myBeans.length ? field('One of your coffees?', select('beanId', d.beanId, [['', 'No'], ...myBeans]), 'If the café serves a coffee you also have, pick it to see these cups with your own.') : ''}
+        <div data-live="freezer"></div>`;
+    } else {
+      box.innerHTML = `${field('Coffee', select('beanId', d.beanId, beans), db.beans.length ? '' : 'No coffees yet. <a href="#/beans/new">Add one first</a>, or log this cup without it.')}
+        <div data-live="freezer"></div>
+        <div class="grid2">${field('Recipe', select('recipeId', d.recipeId, recipes))}${field('Water', select('waterId', d.waterId, waters))}</div>`;
+    }
+    el.querySelector('[data-live=brew-sum]').textContent = d.cafe ? 'Brew details, if you know them' : 'Brew details and measurements';
+    el.querySelector('[data-live=ext-hint]').textContent = d.cafe ? 'How the cup felt.' : 'How the cup felt. The app turns this into a suggestion for your next brew.';
+    renderFreezer();
   };
   const renderBrew = () => {
     const b = d.brew;
@@ -173,9 +199,24 @@ export function edit(el, id, params = {}) {
     CVA.forEach(([k]) => { const w = el.querySelector(`[data-word="${k}"]`); if (w) w.textContent = CVA_WORDS[d.scores[k]] || ''; });
   };
 
-  renderFreezer(); renderBrew(); renderCats(); renderPicker(); renderSelected(); renderScore();
+  renderWhere(); renderBrew(); renderCats(); renderPicker(); renderSelected(); renderScore();
+  // suggestions while typing: cafés and cities you've been to, roasters you know
+  const uniq = (xs) => [...new Set(xs.map((x) => (x || '').trim()).filter(Boolean))];
+  const opts = (xs) => xs.map((v) => `<option value="${esc(v)}"></option>`).join('');
+  el.querySelector('form').insertAdjacentHTML('beforeend', `<datalist id="dl-cafes">${opts(uniq(cafeCups.map((t) => t.cafe.name)))}</datalist><datalist id="dl-cities">${opts(uniq(cafeCups.map((t) => t.cafe.city)))}</datalist>${datalists([...db.beans, ...cafeCups.map((t) => ({ roaster: t.cafe.roaster }))])}`);
 
   bindDraft(el, d, (k) => {
+    if (k === 'where') {
+      if (d.where === 'cafe') d.cafe = stash || { name: '', city: '', coffee: '', roaster: '', method: '' };
+      else { stash = d.cafe || stash; d.cafe = null; }
+      stash = d.cafe || stash;
+      renderWhere();
+    }
+    if (k === 'cafe.name' && d.cafe && !d.cafe.city) {
+      // a café you've been to before: fill in its city
+      const seen = cafeCups.find((t) => (t.cafe.name || '').trim().toLowerCase() === (d.cafe.name || '').trim().toLowerCase() && t.cafe.city);
+      if (seen) { d.cafe.city = seen.cafe.city; el.querySelector('[data-bind="cafe.city"]').value = seen.cafe.city; }
+    }
     if (k === 'recipeId') { prefill(d); renderBrew(); el.querySelector('[data-bind=waterId]').value = d.waterId || ''; el.querySelector('[data-bind=beanId]').value = d.beanId || ''; }
     if (k === 'recipeId' || k === 'beanId' || k === 'date') renderFreezer();
     if (k === 'fromFreezer') el.querySelector('[data-live=rest]').textContent = restHint();
@@ -211,6 +252,12 @@ export function edit(el, id, params = {}) {
     }
     if (a === 'save') {
       const out = clone(d);
+      delete out.where;
+      if (out.cafe) {
+        for (const k of ['name', 'city', 'coffee', 'roaster', 'method']) out.cafe[k] = String(out.cafe[k] ?? '').trim();
+        if (!out.cafe.name) { toast('Add the name of the café'); el.querySelector('[data-bind="cafe.name"]')?.focus(); return; }
+        out.recipeId = ''; out.waterId = '';
+      } else delete out.cafe;
       const saved = upsert('tastings', out);
       toast('Tasting saved'); go(`#/taste/${saved.id}`);
     }
@@ -221,23 +268,32 @@ export function detail(el, id) {
   const t = get('tastings', id);
   if (!t) return notFound(el);
   const sc = tastingScore(t), ov = tastingOverall(t), ey = extractionYield(t);
-  const sug = suggestions(t);
-  const r = get('recipes', t.recipeId);
+  const cafe = t.cafe || null;
+  // a café cup wasn't brewed by you, so there is no next brew to suggest
+  const sug = cafe ? { items: [], why: [] } : suggestions(t);
+  const r = cafe ? null : get('recipes', t.recipeId);
   const appl = sug.items.filter((s) => s.change);
-  const wa = waterAdvice(t, sug);
-  // this coffee's other cups with notes give the dashed average
-  const same = db.tastings.filter((x) => x.beanId && x.beanId === t.beanId && (x.notes || []).length);
+  const wa = cafe ? null : waterAdvice(t, sug);
+  // this coffee's other cups with notes give the dashed average: one of your coffees, or the same café coffee by name
+  const norm = (v) => (v || '').trim().toLowerCase();
+  const sameCoffee = (x) => (t.beanId ? x.beanId === t.beanId : !!cafe?.coffee && !x.beanId && !!x.cafe && norm(x.cafe.coffee) === norm(cafe.coffee) && norm(x.cafe.roaster) === norm(cafe.roaster));
+  const same = db.tastings.filter((x) => sameCoffee(x) && (x.notes || []).length);
+  const br = t.brew || {};
+  const cafeBrew = cafe ? [br.dose > 0 && `${trim0(br.dose, 1)} g coffee`, br.water > 0 && `${trim0(br.water, 0)} g water`, br.temp && `${trim0(br.temp, 1)} °C`, br.grind && `grind ${br.grind}`].filter(Boolean).join(', ') : '';
   const series = [...(same.length > 1 ? [{ values: meanAxes(same, db.customNotes), cls: 'avg' }] : []), { values: cupAxes(t, db.customNotes), cls: 'cup' }];
   const notesByPhase = (t.notes || []).map((n) => ({ ...n, info: noteInfo(n.id, db.customNotes) }));
   const line = (label, intensity, words) => (intensity != null || words?.length ? `<li><span>${label}</span><b>${intensity != null ? `${intensity}/5` : ''}</b><em>${esc((words || []).join(', '))}</em></li>` : '');
   const scoreRows = CVA.map(([k, label]) => ({ label, a: t.scores?.[k] }));
   const rs = restInfo(t);
 
-  el.innerHTML = `${topbar(beanShort(t.beanId) || 'Tasting', { back: '#/taste', actions: `<a class="btn" href="#/taste/${t.id}/edit">Edit</a>` })}
+  el.innerHTML = `${topbar(cupCoffee(t) || (cafe ? cafe.name || 'Café cup' : 'Tasting'), { back: '#/taste', actions: `<a class="btn" href="#/taste/${t.id}/edit">Edit</a>` })}
   <div class="pad">
     <dl class="meta">
       <div><dt>Tasted</dt><dd>${esc(fmtDate(t.date, true))}</dd></div>
-      ${get('beans', t.beanId) ? `<div><dt>Coffee</dt><dd><a href="#/beans/${t.beanId}">${esc(beanLabel(get('beans', t.beanId)))}</a></dd></div>` : ''}
+      ${cafe ? `<div><dt>Café</dt><dd>${esc(cafeLabel(cafe))}</dd></div>` : ''}
+      ${get('beans', t.beanId) ? `<div><dt>Coffee</dt><dd><a href="#/beans/${t.beanId}">${esc(beanLabel(get('beans', t.beanId)))}</a></dd></div>` : cafe && (cafe.coffee || cafe.roaster) ? `<div><dt>Coffee</dt><dd>${esc(cupCoffeeFull(t))}</dd></div>` : ''}
+      ${cafe?.method ? `<div><dt>Method</dt><dd>${esc(cafe.method)}</dd></div>` : ''}
+      ${cafeBrew ? `<div><dt>Brew</dt><dd>${esc(cafeBrew)}</dd></div>` : ''}
       ${rs && rs.off >= 0 ? `<div><dt>Rest</dt><dd>${esc(rs.frozen ? `${plural(rs.rest, 'day')}, plus ${rs.frozenDays} in the freezer` : `${plural(rs.off, 'day')} off roast`)}</dd></div>` : ''}
       ${t.recipeId ? `<div><dt>Recipe</dt><dd><a href="#/brew/${t.recipeId}">${esc(recipeName(t.recipeId))}</a></dd></div>` : ''}
       ${t.waterId ? `<div><dt>Water</dt><dd><a href="#/water/${t.waterId}">${esc(waterName(t.waterId))}</a></dd></div>` : ''}
@@ -259,7 +315,7 @@ export function detail(el, id) {
       ${t.strength != null ? `<li><span>Strength</span><b></b><em>${STR_LABELS[t.strength + 2]}</em></li>` : ''}
     </ul>
     ${sug.items.length ? `<section class="next"><h2>For the next brew</h2>${sug.why.length ? `<p class="hint">Because ${esc(sug.why.join(' and '))}.</p>` : ''}<ul>${sug.items.map((s) => `<li>${esc(s.text)}</li>`).join('')}</ul>${r && appl.length ? `<button type="button" class="btn primary" data-act="tweak">Make a variant of ${esc(r.name || r.method)} with ${appl.length === 1 ? 'this change' : 'these changes'}</button>` : ''}</section>`
-      : t.extraction === 0 && t.strength === 0 ? '<section class="next"><h2>For the next brew</h2><p>Balanced and the right strength. Keep this recipe.</p></section>' : ''}
+      : !cafe && t.extraction === 0 && t.strength === 0 ? '<section class="next"><h2>For the next brew</h2><p>Balanced and the right strength. Keep this recipe.</p></section>' : ''}
     ${wa ? `<section class="next"><h2>${sug.items.length ? 'Or change the water' : 'Try changing the water'}</h2><ul>${wa.items.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p class="hint">${esc(wa.hint)}</p>${wa.water ? `<button type="button" class="btn${appl.length ? '' : ' primary'}" data-act="water">${r ? `Make ${esc(wa.water.name)} and a variant of ${esc(r.name || r.method)} that uses it` : `Make ${esc(wa.water.name)}`}</button>` : ''}</section>` : ''}
     ${scoreRows.some((x) => x.a) ? `<h2>Scores</h2>${dotplot(scoreRows, { aName: 'This cup' })}` : ''}
     ${t.cooling ? `<h2>As it cooled</h2><p class="notes">${esc(t.cooling)}</p>` : ''}
@@ -278,7 +334,10 @@ export function detail(el, id) {
       const v = r ? upsert('recipes', variantOf(r, { waterId: w.id })) : null;
       toast(v ? `Made ${w.name} and ${v.name}` : `Made ${w.name}`); go(`#/water/${w.id}`);
     }
-    if (a === 'again') go(`#/taste/new?${new URLSearchParams({ ...(t.beanId && { bean: t.beanId }), ...(t.recipeId && { recipe: t.recipeId }) })}`);
+    if (a === 'again') {
+      const keep = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
+      go(`#/taste/new?${new URLSearchParams(cafe ? keep({ at: 'cafe', cafe: cafe.name, city: cafe.city, coffee: cafe.coffee, roaster: cafe.roaster, method: cafe.method, bean: t.beanId }) : keep({ bean: t.beanId, recipe: t.recipeId }))}`);
+    }
     if (a === 'delete' && confirm('Delete this tasting?')) { remove('tastings', t.id); go('#/taste'); }
   });
 }

@@ -368,6 +368,7 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; font-varia
 .filters { display: flex; gap: 8px; margin: 0 0 16px; }
 .filters select { min-height: 40px; font-size: 15px; }
 .chart-block .filters { margin: 8px 0 6px; }
+.scale.cups { margin: 0 0 10px; }
 
 /* tooltip & toast */
 #tip { position: fixed; left: 0; top: 0; z-index: 50; max-width: 240px; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 13px; line-height: 1.35; pointer-events: none; }

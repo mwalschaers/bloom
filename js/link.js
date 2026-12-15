@@ -14,7 +14,7 @@ const MAX_JSON = 64000; // bytes once unpacked
 
 // Format 2 (since 1.17.0) packs a recipe into bytes: numbers as variable-length integers, choices as positions in these
 // lists. The lists only ever grow at the end, so old links keep their meaning. Format 1 (1.16.0, JSON) still opens.
-const METHOD_CODES = ['V60', 'Kalita Wave', 'Origami', 'Orea', 'Chemex', 'April', 'Hario Switch', 'Clever', 'AeroPress', 'French press', 'Espresso', 'Moka pot', 'Cold brew', 'Other'];
+const METHOD_CODES = ['V60', 'Kalita Wave', 'Origami', 'Orea', 'Chemex', 'April', 'Hario Switch', 'Clever', 'AeroPress', 'French press', 'Espresso', 'Moka pot', 'Cold brew', 'Other', 'Batch brew'];
 const SALT_CODES = ['epsom', 'mgcl2', 'cacl2', 'cacl2a', 'gypsum', 'nahco3', 'khco3'];
 const ION_CODES = ['Ca', 'Mg', 'Na', 'K', 'HCO3', 'SO4', 'Cl'];
 const BRAND_CODES = ['montcalm', 'mont-roucous', 'spa-reine', 'volvic', 'wattwiller', 'evian'];

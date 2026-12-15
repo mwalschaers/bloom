@@ -50,15 +50,16 @@ function wrap(ctx, text, maxW, maxLines) {
 
 // What goes on the card, given the switches
 function cardData(t, o) {
-  const b = get('beans', t.beanId) || {}, r = get('recipes', t.recipeId), br = t.brew || {};
+  const b = get('beans', t.beanId) || {}, r = t.cafe ? null : get('recipes', t.recipeId), br = t.brew || {}, c = t.cafe || null;
   const sc = tastingScore(t), ov = tastingOverall(t);
   const score = !o.score ? null : sc != null ? [String(sc), 'cupping score'] : ov ? [`${ov}/9`, 'overall'] : null;
-  const origin = [[b.region, b.origin].filter(Boolean).join(', '), [b.variety, b.process && b.process.toLowerCase()].filter(Boolean).join(', ')].filter(Boolean).join('. ');
+  const at = c && o.cafe && c.name ? `At ${[c.name, c.city].filter(Boolean).join(', ')}` : '';
+  const origin = [at, [b.region, b.origin].filter(Boolean).join(', '), [b.variety, b.process && b.process.toLowerCase()].filter(Boolean).join(', ')].filter(Boolean).join('. ');
   const notes = [...(t.notes || [])].sort((x, y) => (y.intensity || 2) - (x.intensity || 2)).slice(0, 6).map((n) => noteInfo(n.id, db.customNotes));
   const ratio = br.dose > 0 && br.water > 0 ? br.water / br.dose : r?.ratio;
   const strip = [];
   if (o.recipe) {
-    if (r?.method) strip.push([r.method, 'method']);
+    if (r?.method || c?.method) strip.push([r?.method || c.method, 'method']);
     if (br.dose > 0) strip.push([`${num(br.dose, br.dose % 1 ? 1 : 0)} g`, 'coffee']);
     if (ratio > 0) strip.push([`1:${trim0(ratio, 1)}`, 'ratio']);
     if (br.temp) strip.push([`${br.temp} °C`, 'water']);
@@ -68,7 +69,7 @@ function cardData(t, o) {
     const w = waterFor(t), u = db.settings.unit || 'ppm', d = u === 'ppm' ? 0 : 1;
     if (w) strip.push([`${trim0(toUnit(w.gh, u), d)}/${trim0(toUnit(w.kh, u), d)}`, `GH/KH ${UNITS[u].short}`]);
   }
-  return { roaster: b.roaster || '', name: b.name || 'A cup of coffee', origin: origin ? `${origin}.` : '', score, notes, strip, axes: cupAxes(t, db.customNotes) };
+  return { roaster: b.roaster || c?.roaster || '', name: b.name || c?.coffee || 'A cup of coffee', origin: origin ? `${origin}.` : '', score, notes, strip, axes: cupAxes(t, db.customNotes) };
 }
 
 // The radar, as on the tasting page: zero on a tinted inner ring, the band to the line in the same tint
@@ -215,21 +216,22 @@ export function screen(el, id) {
   if (!t) return notFound(el);
   const b = get('beans', t.beanId);
   const hasScore = tastingScore(t) != null || !!tastingOverall(t);
-  const hasRecipe = !!(t.recipeId || t.brew?.dose || t.brew?.temp || t.brew?.time);
-  const hasWater = !!waterFor(t);
-  const o = { format: 'post', score: hasScore, recipe: hasRecipe, water: hasWater };
+  const hasRecipe = !!((!t.cafe && t.recipeId) || t.cafe?.method || t.brew?.dose || t.brew?.temp || t.brew?.time);
+  const hasWater = !t.cafe && !!waterFor(t);
+  const hasCafe = !!t.cafe?.name;
+  const o = { format: 'post', score: hasScore, recipe: hasRecipe, water: hasWater, cafe: hasCafe };
   const sw = (key, label) => `<label class="switch"><input type="checkbox" data-bind="${key}" data-type="bool" checked> <span>${label}</span></label>`;
   el.innerHTML = `${topbar('Share as image', { back: `#/taste/${t.id}` })}
   <div class="pad">
     <img class="share-preview" data-live="img" alt="">
     <div class="struct"><div class="struct-head"><span>Format</span></div>${scale('format', o.format, ['post', 'story'], { labels: ['Post, 4:5', 'Story, 9:16'], required: true, label: 'Format' })}</div>
-    ${hasScore ? sw('score', 'Show the score') : ''}${hasRecipe ? sw('recipe', 'Show the recipe') : ''}${hasWater ? sw('water', 'Show the water hardness') : ''}
+    ${hasScore ? sw('score', 'Show the score') : ''}${hasRecipe ? sw('recipe', 'Show the recipe') : ''}${hasWater ? sw('water', 'Show the water hardness') : ''}${hasCafe ? sw('cafe', 'Show the café') : ''}
     <div class="actions-row"><button type="button" class="btn primary big" data-act="share">Share</button><button type="button" class="btn big" data-act="download">Download</button></div>
     <p class="hint">The image is made on your phone and goes only where you send it.</p>
   </div>`;
   let blob = null, url = null, turn = 0;
   const img = el.querySelector('[data-live=img]');
-  const fname = () => `considra-${slug(b?.name || 'tasting')}-${(t.date || '').slice(0, 10)}.png`;
+  const fname = () => `considra-${slug(b?.name || t.cafe?.coffee || t.cafe?.name || 'tasting') || 'tasting'}-${(t.date || '').slice(0, 10)}.png`;
   const render = async () => {
     const my = ++turn;
     const cv = await drawCard(t, o);
@@ -241,7 +243,7 @@ export function screen(el, id) {
     img.src = url;
     img.style.aspectRatio = `${cv.width} / ${cv.height}`;
     const d = cardData(t, o);
-    img.alt = `Preview of the image: ${d.name}${d.roaster ? ` from ${d.roaster}` : ''}${d.score ? `, ${d.score[0]} ${d.score[1]}` : ''}, with its flavour profile${d.notes.length ? ` and ${d.notes.map((n) => n.label).join(', ')}` : ''}.`;
+    img.alt = `Preview of the image: ${d.name}${d.roaster ? ` from ${d.roaster}` : ''}${t.cafe?.name && o.cafe ? `, at ${t.cafe.name}` : ''}${d.score ? `, ${d.score[0]} ${d.score[1]}` : ''}, with its flavour profile${d.notes.length ? ` and ${d.notes.map((n) => n.label).join(', ')}` : ''}.`;
   };
   const download = () => {
     const a = Object.assign(document.createElement('a'), { href: url, download: fname() });

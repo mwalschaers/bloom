@@ -94,8 +94,9 @@ async function record(t, contributor, secret) {
   };
 }
 
-// Tastings worth sharing: not example data, and with at least some sensory information.
-const shareable = (t) => !t.example && ((t.notes || []).length || cvaScore(t.scores) != null || t.scores?.overall >= 1 || t.extraction != null);
+// Tastings worth sharing: not example data, not café cups (no recipe or water of yours, and the café is a place you went),
+// and with at least some sensory information.
+const shareable = (t) => !t.example && !t.cafe && ((t.notes || []).length || cvaScore(t.scores) != null || t.scores?.overall >= 1 || t.extraction != null);
 
 export async function researchRecords() {
   const { contributor, secret } = ids();
@@ -104,7 +105,7 @@ export async function researchRecords() {
 }
 
 export function researchSummary() {
-  return { shareable: db.tastings.filter(shareable).length, examples: db.tastings.filter((t) => t.example).length, other: db.tastings.filter((t) => !t.example && !shareable(t)).length };
+  return { shareable: db.tastings.filter(shareable).length, examples: db.tastings.filter((t) => t.example).length, cafe: db.tastings.filter((t) => !t.example && t.cafe).length, other: db.tastings.filter((t) => !t.example && !t.cafe && !shareable(t)).length };
 }
 
 export function toJSON(records) {

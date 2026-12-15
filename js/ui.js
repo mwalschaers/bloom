@@ -56,11 +56,11 @@ export function setPath(o, p, v) {
 export function field(label, control, hint = '') {
   return `<label class="field"><span class="field-label">${esc(label)}</span>${control}${hint ? `<span class="field-hint">${hint}</span>` : ''}</label>`;
 }
-export function input(bind, value, { type = 'text', unit = '', placeholder = '', inputmode = '', step = 'any', kind = '' } = {}) {
+export function input(bind, value, { type = 'text', unit = '', placeholder = '', inputmode = '', step = 'any', kind = '', list = '' } = {}) {
   const isNum = type === 'number';
   const t = isNum ? 'text' : type;
   const im = inputmode || (isNum ? 'decimal' : '');
-  const control = `<input type="${t}" data-bind="${bind}" data-type="${kind || (isNum ? 'num' : 'str')}" value="${esc(value ?? '')}" ${im ? `inputmode="${im}"` : ''} ${placeholder ? `placeholder="${esc(placeholder)}"` : ''} ${isNum ? 'autocomplete="off"' : ''}>`;
+  const control = `<input type="${t}" data-bind="${bind}" data-type="${kind || (isNum ? 'num' : 'str')}" value="${esc(value ?? '')}" ${im ? `inputmode="${im}"` : ''} ${placeholder ? `placeholder="${esc(placeholder)}"` : ''} ${list ? `list="${esc(list)}" autocomplete="off"` : ''} ${isNum ? 'autocomplete="off"' : ''}>`;
   return unit ? `<span class="with-unit">${control}<span class="unit">${esc(unit)}</span></span>` : control;
 }
 // options: [value, label] pairs, or { group, options } for a titled group of them
