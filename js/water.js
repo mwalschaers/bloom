@@ -281,13 +281,22 @@ export function edit(el, id) {
     renderBase(); renderMode(); renderResult();
   };
 
-  // cities matching what's typed: name, country or another name for the city, ignoring accents and case
+  // cities matching what's typed: name, country or another name for the city, ignoring accents and case;
+  // cities whose own name matches come first, so "paris" finds Paris before a suburb with "Pariset" in it
   const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const cityRank = (t, f) => {
+    const n = fold(t.name);
+    if (n.startsWith(f)) return 0;
+    if (n.includes(f)) return 1;
+    if ((t.aliases || []).some((a) => fold(a).startsWith(f))) return 2;
+    return 3;
+  };
   const renderCities = (q) => {
     const ul = el.querySelector('[data-live=city-results]');
     if (!ul) return;
     const f = fold(q).trim();
-    const hits = TAP.filter((t) => !f || [t.name, t.country, ...(t.aliases || [])].some((n) => fold(n).includes(f)));
+    const hits = TAP.filter((t) => !f || [t.name, t.country, ...(t.aliases || [])].some((n) => fold(n).includes(f)))
+      .map((t, i) => [f ? cityRank(t, f) : 0, i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
     const shown = hits.slice(0, 12);
     ul.innerHTML = shown.map((t) => `<li><button type="button" class="city-pick" data-act="pick-city" data-id="${esc(t.id)}"><span>${esc(t.name)}</span><span class="muted">${esc(t.country)}</span></button></li>`).join('')
       + (hits.length > shown.length ? `<li class="hint">and ${hits.length - shown.length} more; type to narrow it down</li>` : '')
