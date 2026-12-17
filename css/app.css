@@ -459,3 +459,17 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; font-varia
 .city-pick .muted { font-size: 14px; }
 .city-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }
+/* Fill from the bag */
+.bag-btn { width: 100%; margin: 0 0 16px; gap: 8px; }
+.bag-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; flex-shrink: 0; }
+.bag-sheet { width: min(460px, calc(100% - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+.bag-sheet textarea { width: 100%; font-size: 14px; line-height: 1.4; }
+.bag-sheet .actions-row { justify-content: flex-start; margin: 10px 0; }
+.bag-found { border: 1px solid var(--line); border-radius: var(--r); margin: 0 0 6px; padding: 6px 12px 8px; min-width: 0; }
+.bag-found legend { font-size: 13px; font-weight: 500; color: var(--ink-2); padding: 0 4px; }
+.bag-row { display: grid; grid-template-columns: auto minmax(0, 7.5em) minmax(0, 1fr); gap: 4px 12px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); cursor: pointer; }
+.bag-row:first-of-type { border-top: 0; }
+.bag-row input { width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--cherry); }
+.bag-k { font-size: 13px; padding-top: 2px; color: var(--ink-2); overflow-wrap: anywhere; }
+.bag-v { overflow-wrap: anywhere; }
+.bag-note { display: block; font-size: 13px; color: var(--ink-2); }

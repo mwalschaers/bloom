@@ -73,6 +73,7 @@ export function edit(el, id) {
   const d = orig ? clone(orig) : { roaster: '', name: '', origin: '', region: '', producer: '', variety: '', process: '', altitude: null, roastLevel: '', roastDate: '', frozenDate: '', thawDate: '', roasterNotes: '', notes: '' };
   el.innerHTML = `${topbar(orig ? 'Edit coffee' : 'New coffee', { back: orig ? `#/beans/${orig.id}` : '#/beans', actions: '<button type="button" class="btn primary" data-act="save">Save</button>' })}
   <form class="pad form" onsubmit="return false">
+    <button type="button" class="btn bag-btn" data-act="bag"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="12.5" r="3.5"/></svg>Fill from the bag</button>
     <div class="grid2">${field('Roaster', input('roaster', d.roaster, { placeholder: 'e.g. Coutume' }))}${field('Coffee', input('name', d.name, { placeholder: 'e.g. Kiamabara AA' }))}</div>
     <div class="grid2">${field('Country', input('origin', d.origin, { placeholder: 'e.g. Kenya' }))}${field('Region', input('region', d.region, { placeholder: 'e.g. Nyeri' }))}</div>
     <div class="grid2">${field('Producer or station', input('producer', d.producer))}${field('Variety', input('variety', d.variety, { placeholder: 'e.g. SL28, SL34' }))}</div>
@@ -88,7 +89,12 @@ export function edit(el, id) {
   [['roaster', 'dl-roasters'], ['origin', 'dl-countries'], ['variety', 'dl-varieties']].forEach(([k, id]) => el.querySelector(`[data-bind=${k}]`)?.setAttribute('list', id));
   bindDraft(el, d);
   el.addEventListener('click', (e) => {
-    if (e.target.closest('[data-act]')?.dataset.act !== 'save') return;
+    const act = e.target.closest('[data-act]')?.dataset.act;
+    if (act === 'bag') {
+      import('./bagscan.js').then((m) => m.openBagSheet({ form: el, draft: d, roasters: db.beans.map((b) => b.roaster) })).catch(() => toast('This needs a connection the first time'));
+      return;
+    }
+    if (act !== 'save') return;
     if (!d.name && !d.roaster) return toast('Give the coffee a name or a roaster');
     if (d.thawDate && !d.frozenDate) return toast('Add the date you froze it, or clear the thaw date');
     if (d.frozenDate && d.thawDate && d.thawDate < d.frozenDate) return toast('The thaw date is before the freezing date');
