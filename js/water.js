@@ -259,7 +259,7 @@ export function edit(el, id) {
     tgh: +trim0(toUnit(d.target.gh || 0, unit()), 2), tkh: +trim0(toUnit(d.target.kh || 0, unit()), 2),
     bgh: d.base.gh != null ? +trim0(toUnit(d.base.gh, unit()), 2) : null, bkh: d.base.kh != null ? +trim0(toUnit(d.base.kh, unit()), 2) : null,
     preset: '',
-    base: d.base.kind === 'label' && d.base.brand ? `brand:${d.base.brand}` : d.base.kind === 'label' && d.base.tap ? `tap:${d.base.tap}` : d.base.kind,
+    base: d.base.kind === 'label' && d.base.brand ? `brand:${d.base.brand}` : d.base.kind === 'label' && d.base.tap != null ? 'tap' : d.base.kind,
   };
   d._v = view;
 
@@ -268,7 +268,7 @@ export function edit(el, id) {
     <form class="pad form" onsubmit="return false">
       <div class="grid2">${field('Name', input('name', d.name, { placeholder: 'e.g. Light Mg water' }))}${field('Batch size', input('volume', d.volume, { type: 'number', unit: 'L' }))}</div>
       <h2>Starting water</h2>
-      ${field('Base', select('_v.base', view.base, [['distilled', 'Distilled or reverse-osmosis water'], { group: 'Bottled water', options: BOTTLED.map((b) => [`brand:${b.id}`, b.name]) }, { group: 'Tap water', options: [...TAP.map((t) => [`tap:${t.id}`, `${t.name} (city average)`]), ['hardness', 'From GH and KH (TH and TAC)']] }, { group: 'Any other water', options: [['label', 'From its mineral values (mg/L)']] }], { label: 'Base' }))}
+      ${field('Base', select('_v.base', view.base, [['distilled', 'Distilled or reverse-osmosis water'], { group: 'Bottled water', options: BOTTLED.map((b) => [`brand:${b.id}`, b.name]) }, { group: 'Tap water', options: [['tap', 'A city’s tap water'], ['hardness', 'From GH and KH (TH and TAC)']] }, { group: 'Any other water', options: [['label', 'From its mineral values (mg/L)']] }], { label: 'Base' }))}
       <div data-live="base"></div>
       <h2>Minerals</h2>
       <p class="hint">Use food-grade salts only, and keep made water in the fridge. <a href="#/water/info">Safe water</a> says which to buy and how to store it.</p>
@@ -281,17 +281,47 @@ export function edit(el, id) {
     renderBase(); renderMode(); renderResult();
   };
 
+  // cities matching what's typed: name, country or another name for the city, ignoring accents and case
+  const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const renderCities = (q) => {
+    const ul = el.querySelector('[data-live=city-results]');
+    if (!ul) return;
+    const f = fold(q).trim();
+    const hits = TAP.filter((t) => !f || [t.name, t.country, ...(t.aliases || [])].some((n) => fold(n).includes(f)));
+    const shown = hits.slice(0, 12);
+    ul.innerHTML = shown.map((t) => `<li><button type="button" class="city-pick" data-act="pick-city" data-id="${esc(t.id)}"><span>${esc(t.name)}</span><span class="muted">${esc(t.country)}</span></button></li>`).join('')
+      + (hits.length > shown.length ? `<li class="hint">and ${hits.length - shown.length} more; type to narrow it down</li>` : '')
+      + (!hits.length ? '<li class="hint">No city by that name yet.</li>' : '');
+  };
+  // start a city's water at a share that keeps the batch below about 60 ppm GH and 40 ppm KH
+  let prevCity = '';
+  const cityShare = (tp) => {
+    const neat = compose({ mode: 'salts', base: { kind: 'label', fraction: 100, ions: tp.ions }, salts: [] });
+    const f = Math.min(6000 / Math.max(neat.gh, 1), 4000 / Math.max(neat.kh, 1));
+    return Math.max(5, Math.min(100, 5 * Math.floor(f / 5)));
+  };
   const renderBase = () => {
     const b = d.base, box = el.querySelector('[data-live=base]');
     if (b.kind === 'distilled') { box.innerHTML = ''; return; }
     const frac = field('Share of the batch', input('base.fraction', b.fraction, { type: 'number', unit: '%' }), 'The rest is distilled water. Use less than 100 % to dilute hard water.');
+    if (b.kind === 'label' && b.tap != null && !tapWater(b.tap)) {
+      // a city's tap water, city not picked yet
+      box.innerHTML = `<div class="field"><label class="field-label" for="city-q">Find your city</label>
+        <input type="search" id="city-q" data-live="city-q" placeholder="City or country" autocomplete="off" aria-describedby="city-hint"></div>
+        <ul class="city-results" data-live="city-results" aria-live="polite"></ul>
+        <p class="hint" id="city-hint">${TAP.length} cities so far, each with the published values of its water company. Missing yours? Choose “From GH and KH” and copy the figures from your water bill or your water company’s website, or send that link to <a href="mailto:considra@walschaers.com">considra@walschaers.com</a> and the city may join the list.</p>`;
+      renderCities('');
+      return;
+    }
     if (b.kind === 'label') {
       const br = bottled(b.brand), tp = !br && tapWater(b.tap);
       let note = br ? `Values from the ${esc(br.name)} label, in mg/L. Change them if your bottle says otherwise.` : 'Copy the mineral values from the label, in mg/L.';
       if (tp) {
         const neat = compose({ mode: 'salts', base: { kind: 'label', fraction: 100, ions: tp.ions }, salts: [] });
-        note = `${esc(tp.name)} tap water: ${esc(tp.source)}, in mg/L. On its own it has a GH of about ${u(neat.gh)} and a KH of about ${u(neat.kh)} ${uShort()}, far harder than brewing water, so use a small share and make up the rest with distilled water.</p>
-          <p class="hint">${esc(tp.range)} Your water bill gives the values for your area; change them below if they differ. Tap water also carries a trace of chlorine, which a carbon filter jug takes out.`;
+        const hard = neat.gh > 120 || neat.kh > 80;
+        note = `<span class="city-line"><b>${esc(tp.name)}, ${esc(tp.country)}</b> <button type="button" class="btn small" data-act="change-city">Change city</button></span></p>
+          <p class="hint">${esc(tp.source)}, ${esc(tp.year)}, in mg/L. <a href="${esc(tp.url)}" target="_blank" rel="noopener">Source</a>. On its own it has a GH of about ${u(neat.gh)} and a KH of about ${u(neat.kh)} ${uShort()}, ${hard ? 'far harder than brewing water, so use a small share and make up the rest with distilled water.' : 'soft enough to make up most of the batch.'}</p>
+          <p class="hint">${esc(tp.note)} Your water bill gives the values for your area; change them below if they differ. Tap water also carries a trace of chlorine, which a carbon filter jug takes out.`;
       }
       box.innerHTML = `${frac}<p class="hint">${note}</p><div class="grid3">${IONS.map((i) => field(ION_LABEL[i], input(`base.ions.${i}`, b.ions?.[i], { type: 'number', unit: 'mg/L' }))).join('')}</div>`;
     } else {
@@ -380,14 +410,10 @@ export function edit(el, id) {
         Object.assign(d.base, { kind: 'label', brand: br.id, ions: { ...br.ions } });
         delete d.base.tap;
         if (!d.name) { d.name = `${br.name} based`; el.querySelector('[data-bind=name]').value = d.name; }
-      } else if (v.startsWith('tap:')) {
-        // city tap water is far harder than brewing water, so start from a fifth of the batch
-        const tp = tapWater(v.slice(4));
-        const fromOther = !(d.base.kind === 'label' && d.base.tap);
-        Object.assign(d.base, { kind: 'label', tap: tp.id, ions: { ...tp.ions } });
+      } else if (v === 'tap') {
+        // pick the city next, in the search below
+        if (!(d.base.kind === 'label' && d.base.tap != null)) Object.assign(d.base, { kind: 'label', tap: '', ions: {} });
         delete d.base.brand;
-        if (fromOther && (d.base.fraction ?? 100) === 100) d.base.fraction = 20;
-        if (!d.name) { d.name = `${tp.name} tap water based`; el.querySelector('[data-bind=name]').value = d.name; }
       } else { d.base.kind = v; delete d.base.brand; delete d.base.tap; }
       renderBase();
     }
@@ -440,13 +466,31 @@ export function edit(el, id) {
     }
     renderMode(); renderResult();
   });
+  el.addEventListener('input', (e) => { if (e.target.matches('[data-live=city-q]')) renderCities(e.target.value); });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
     if (a === 'add-salt') { (d.salts ||= []).push({ salt: 'cacl2', mgL: 20 }); renderMode(); renderResult(); }
     if (a === 'del-salt') { d.salts.splice(+b.dataset.i, 1); renderMode(); renderResult(); }
+    if (a === 'pick-city') {
+      const tp = tapWater(b.dataset.id); if (!tp) return;
+      // a new city gets its own starting share (hard water a small share, soft water most of the batch)
+      const sameCity = d.base.tap === tp.id || (d.base.tap === '' && prevCity === tp.id);
+      Object.assign(d.base, { kind: 'label', tap: tp.id, ions: sameCity ? d.base.ions : { ...tp.ions } });
+      delete d.base.brand;
+      if (!sameCity) d.base.fraction = cityShare(tp);
+      if (!d.name || / tap water based$/.test(d.name)) { d.name = `${tp.name} tap water based`; el.querySelector('[data-bind=name]').value = d.name; }
+      renderBase(); renderResult();
+      el.querySelector('[data-act=change-city]')?.focus();
+    }
+    if (a === 'change-city') {
+      prevCity = d.base.tap; d.base.tap = ''; renderBase();
+      el.querySelector('[data-live=city-q]')?.focus();
+    }
     if (a === 'save') {
+      if (d.base.kind === 'label' && d.base.tap != null && !tapWater(d.base.tap)) { toast('Pick a city, or choose another starting water'); el.querySelector('[data-live=city-q]')?.focus(); return; }
       const out = clone(d); delete out._v;
+      if (out.base.kind !== 'label' || !out.base.tap) delete out.base.tap;
       if (!out.name) out.name = 'Water';
       const saved = upsert('waters', out); toast('Water saved'); go(`#/water/${saved.id}`);
     }

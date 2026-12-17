@@ -451,3 +451,11 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; font-varia
 .sheet .qr { display: block; width: 100%; height: auto; }
 .sheet .actions-row { justify-content: center; }
 .sheet .close-row { display: flex; justify-content: center; margin-top: 12px; }
+/* city tap water: search results and the chosen city */
+.city-results { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.city-results .hint { margin: 2px 0 0; }
+.city-pick { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 14px; background: var(--surface); border: 1px solid var(--control-line); border-radius: var(--r); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.city-pick:hover { border-color: var(--cherry); }
+.city-pick .muted { font-size: 14px; }
+.city-line { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.btn.small { min-height: 36px; padding: 4px 12px; font-size: 14px; }

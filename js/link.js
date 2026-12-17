@@ -103,7 +103,8 @@ function encode2({ recipe, water }) {
     o.str(w.name); o.opt(w.volume, 100); o.u(w.mode === 'salts' ? 1 : 0);
     o.u(b.kind === 'label' ? 1 : b.kind === 'hardness' ? 2 : 0); o.opt(b.fraction ?? 100, 10);
     if (b.kind === 'label') {
-      const bi = BRAND_CODES.indexOf(b.brand), ti = TAP_CODES.indexOf(b.tap);
+      // a water made from a city's tap water travels as its minerals only, so the link never names the city
+      const bi = BRAND_CODES.indexOf(b.brand), ti = -1;
       const ref = bi >= 0 ? bottled(b.brand) : ti >= 0 ? tapWater(b.tap) : null;
       o.u(bi >= 0 ? 1 + bi : ti >= 0 ? 64 + ti : 0);
       const same = ref && ION_CODES.every((i) => (+b.ions?.[i] || 0) === (+ref.ions[i] || 0));
