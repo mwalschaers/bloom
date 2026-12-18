@@ -27,7 +27,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | `js/tap.js` | Tap water of 136 cities (Europe, North America, Australia and New Zealand; 86 in France, 4 in Belgium), each with its water company or health authority, year and link; ids are stored in waters, so never rename one |
 | `js/link.js` | Share links: a brew or water recipe packed into a few hundred bytes after the # of a link (never sent to the server), shown as a QR code too; opening one shows the recipe and saves it only when asked |
 | `js/qr.js` | QR code encoder (byte mode, versions 1–40), drawn as SVG |
-| `js/bagtext.js` | Reads the text of a coffee bag's label (typed, pasted or scanned) into coffee fields: roaster, name, country, region, producer, variety, process, altitude, roast date, tasting notes; English, French and Chinese labels, and labels with no headings (country | region | farm) |
+| `js/bagtext.js` | Reads the text of a coffee bag's label (typed, pasted or scanned) into coffee fields: roaster, name, country, region, producer, variety, process, altitude, roast level, roast date, tasting notes; English, French and Chinese labels, and labels with no headings (country | region | farm) |
 | `js/bagimage.js` | Gets a label photo ready for the text reader: 2000 px, straightened when tilted, darkest colour channel (so light text on a coloured band reads too) |
 | `js/bagscan.js` | “Fill from the bag” sheet on the coffee form: scan a label with the phone’s camera app (or choose a photo, or paste its text), tick what goes into the form |
 | `vendor/tesseract/` | Tesseract.js 7 text reader (Apache 2.0) with English, French and Chinese (simplified) data, loaded only when someone scans a label and cached apart from the app; see its README |

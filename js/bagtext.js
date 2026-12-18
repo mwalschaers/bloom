@@ -26,6 +26,7 @@ const LABELS = [
   ['roastDate', 'torrefie le|torrefie|date de torrefaction|roasted on|roast date|roasted|roast|geroestet am|gerostet am|gebrand op|tostado el|tostado|torrefatto il', 1, 1],
   ['roasterNotes', 'notes de degustation|notes aromatiques|notes|tasting notes|flavou?r notes|cup notes|cupping notes|in the cup|we taste|aromes|smaakprofiel|smaaknoten|geschmack|notas de cata|notas|note di degustazione', 1, 1],
   ['roasterNotes', 'flavou?rs?|saveurs?|sabor', 1], // not "anywhere": "(Flavor Curve)" is a chart title
+  ['roastLevel', 'roast level|roast degree|roast profile|roast style|degre de torrefaction|niveau de torrefaction|torrefaction|tueste|rostgrad|brandgraad', 1],
   [null, 'recolte|harvest|harvested|crop|cosecha|ernte|oogst|raccolto', 1],
   // cupping-sheet rows (Aroma, Acidity, Body …) and trade details, so their values don't spill into a neighbour
   // (soft: they don't mark the start of the label table, which the coffee's name sits above)
@@ -41,9 +42,10 @@ const LABELS = [
   ['variety', '咖啡品种|咖啡品種|品种|品種|豆种|豆種|树种|樹種', 1, 0, 0, 0, 1],
   ['process', '处理方式|處理方式|处理工艺|處理工藝|处理法|處理法|加工方式|加工法|处理|處理|工艺|工藝', 1, 0, 0, 0, 1],
   ['altitude', '种植海拔|種植海拔|海拔高度|海拔', 1, 0, 0, 0, 1],
+  ['roastLevel', '烘焙程度|烘焙度|焙度', 1, 0, 0, 0, 1],
   ['roastDate', '烘焙日期|烘焙日|烘焙时间|烘焙時間|焙炒日期|生产日期|生產日期', 1, 0, 0, 0, 1],
   ['roasterNotes', '风味描述|風味描述|风味特征|風味特徵|杯测风味|杯測風味|杯测笔记|杯測筆記|风味笔记|風味筆記|杯中风味|风味|風味|口感', 1, 0, 0, 0, 1],
-  [null, '风味曲线|風味曲線|风味轮|風味輪|净含量|淨含量|净重|淨重|重量|保质期|保質期|烘焙度|烘焙程度|批次|等级|等級|酸度|甜度|醇厚度|余韵|餘韻|平衡感|干净度|乾淨度|采收期|採收期|采收|採收|采摘|採摘|产季|產季|建议开袋日期|建議開袋日期|赏味期|賞味期|配料|储存方式|儲存方式|贮存|地址|电话|電話', 1, 0, 0, 1, 1],
+  [null, '风味曲线|風味曲線|风味轮|風味輪|净含量|淨含量|净重|淨重|重量|保质期|保質期|批次|等级|等級|酸度|甜度|醇厚度|余韵|餘韻|平衡感|干净度|乾淨度|采收期|採收期|采收|採收|采摘|採摘|产季|產季|建议开袋日期|建議開袋日期|赏味期|賞味期|配料|储存方式|儲存方式|贮存|地址|电话|電話', 1, 0, 0, 1, 1],
 ];
 // "Torréfié filtre" and the like are roast styles, not dates; "Lecho washing station" keeps its "station"
 const NOT_A_LABEL = /^(torrefie (filtre|espresso|omni)|roast(ed)? for (filter|espresso)|filter roast|espresso roast|omni roast)/;
@@ -119,6 +121,22 @@ export function processOf(s) {
   const f = fold(s);
   return PROCESS_RULES.find(([, re]) => re.test(f))?.[0] || '';
 }
+
+// ---- roast levels (the app's: Ultra-light, Light, Medium-light, Medium, Medium-dark, Dark); the more specific first ----
+const ROAST_RULES = [
+  ['Ultra-light', /ultra[- ]?light|extra[- ]?light|very light|super light|nordic|tres claire|极浅|極淺|超浅|超淺/],
+  ['Medium-light', /medium[- ]light|light[- ]medium|light to medium|claire a moyenne|moyenne claire|medio claro|中浅|中淺|浅中|淺中/],
+  ['Medium-dark', /medium[- ]dark|dark[- ]medium|full city|moyenne a foncee|moyenne foncee|中深|深中/],
+  ['Light', /\blight\b|\bclaire?s?\b|\bblonde?\b|\bclaro\b|\bhell\b|\blicht\b|浅|淺/],
+  ['Medium', /\bmedium\b|\bmoyenne?\b|\bmedio\b|\bmittel\b|中度|中烘|中焙/],
+  ['Dark', /\bdark\b|\bfoncee?\b|\bdunkel\b|\boscuro\b|french roast|italian roast|深/],
+];
+export function roastLevelOf(s) {
+  const f = fold(s);
+  return ROAST_RULES.find(([, re]) => re.test(f))?.[0] || '';
+}
+// a roast level written without a label: "light roast", "torréfaction claire", "极浅烘" (not "light body")
+const ROAST_PHRASE = /\b((?:ultra|extra|very|super)[- ]?light|medium[- ]light|light[- ]medium|medium[- ]dark|light|medium|dark|nordic)\s+roast(?:ed|ing)?\b|\btorrefaction\s+(tres claire|claire|moyenne|foncee)\b|(极浅|極淺|超浅|超淺|中浅|中淺|浅中|淺中|中深|浅|淺|中|深)度?(?:烘焙|烘|焙)/;
 
 // ---- varieties ----
 const vkey = (s) => fold(s).replace(/[\s\-–.]/g, '');
@@ -374,7 +392,7 @@ const HAN_HINT = new RegExp(LABELS.filter((L) => L[6] && L[0]).map((L) => L[1]).
 
 /**
  * parseBag(text, { roasters }) → { fields, guessed, ranges }
- * fields: roaster, name, origin, region, producer, variety, process, altitude, roastDate, roasterNotes
+ * fields: roaster, name, origin, region, producer, variety, process, altitude, roastLevel, roastDate, roasterNotes
  * guessed: names of fields that came from a weaker clue (no label), to be shown as such
  */
 export function parseBag(text, { roasters = [], today = new Date() } = {}) {
@@ -384,7 +402,7 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   const zhLabel = hanCount(raw) >= 12 && hanCount(raw) >= letters(raw.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, '')) / 2;
   const lines = rawLines.filter((l) => !isCjk(l) || zhLabel || HAN_HINT.test(l));
   const items = scan(lines);
-  const got = { origin: [], region: [], producer: [], variety: [], process: [], altitude: [], roastDate: [], roasterNotes: [] };
+  const got = { origin: [], region: [], producer: [], variety: [], process: [], altitude: [], roastLevel: [], roastDate: [], roasterNotes: [] };
   const guessed = new Set();
   const pending = []; // labels that wait for their value on the next lines: [{fields, parts:[]}]
   let firstLabel = -1;
@@ -440,6 +458,7 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   for (const v of got.altitude) { const a = altitudeOf(v); if (a) { out.altitude = a.value; out.altitudeRange = a.range; break; } }
   const recent = (d) => { if (!d) return null; const t = Date.parse(d); return t <= today.getTime() + 7 * 864e5 && t >= today.getTime() - 3 * 365 * 864e5 ? d : null; };
   for (const v of got.roastDate) { const d = recent(dateOf(v)); if (d) { out.roastDate = d; break; } }
+  for (const v of [...got.roastLevel, ...got.roastDate.filter((x) => !dateOf(x))]) { const r = roastLevelOf(v); if (r) { out.roastLevel = r; break; } }
   if (got.roasterNotes.length) out.roasterNotes = notesOf(got.roasterNotes[0]);
 
   // ---- clues without a label ----
@@ -554,6 +573,9 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
     const l = body.find((x) => /\d[.,']?\d{3}\s*(?:[-–—]\s*\d[.,']?\d{3}\s*)?(?:m\b|mas[l1!|i]?\b|m\.?a\.?s\.?l|m\.?s\.?n\.?m|msnm|meters|metres|metros|米|公尺)|\b\d{3}\s*(?:m\b|masl\b)/i.test(x));
     const a = l && altitudeOf(l);
     if (a) { out.altitude = a.value; out.altitudeRange = a.range; guessed.add('altitude'); }
+  }
+  if (!out.roastLevel) {
+    for (const l of rawLines) { const m = ROAST_PHRASE.exec(fold(l)); const r = m && roastLevelOf(m[0]); if (r) { out.roastLevel = r; guessed.add('roastLevel'); break; } }
   }
   if (!out.roastDate) {
     const ds = lines.filter((l) => !/dluo|ddm|best|before|avant|degass|harvest|recolte|crop|picked|arrived|until|use by|mhd|tht|exp|采摘|採摘|采收|採收|产季|產季|到港|空运|空運|保质期|保質期|赏味|賞味|开袋|開袋/.test(fold(l))).map(dateOf).map(recent).filter(Boolean);

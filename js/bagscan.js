@@ -9,7 +9,7 @@ import { prepare, prepareAt, secondSize } from './bagimage.js';
 
 const FIELDS = [
   ['roaster', 'Roaster'], ['name', 'Coffee'], ['origin', 'Country'], ['region', 'Region'], ['producer', 'Producer or station'],
-  ['variety', 'Variety'], ['process', 'Process'], ['altitude', 'Altitude'], ['roastDate', 'Roast date'], ['roasterNotes', 'Roaster’s tasting notes'],
+  ['variety', 'Variety'], ['process', 'Process'], ['altitude', 'Altitude'], ['roastLevel', 'Roast level'], ['roastDate', 'Roast date'], ['roasterNotes', 'Roaster’s tasting notes'],
 ];
 const VENDOR = new URL('../vendor/tesseract/', import.meta.url).href;
 // WebAssembly SIMD (Chrome 91, Safari 16.4 and later) makes reading about twice as fast
@@ -145,8 +145,8 @@ export function openBagSheet({ form, draft, roasters = [] }) {
       text.value = textOf(first.data, lang).replace(/\n{3,}/g, '\n\n').trim();
       extra = null;
       render();
-      // a second reading at another size, unless the first found nearly everything
-      if (Object.keys(result.fields).length < 9) {
+      // a second reading at another size, unless the first found nearly everything (10 of the 11 fields)
+      if (Object.keys(result.fields).length < 10) {
         pass = 2;
         const second = await w.recognize(await prepareAt(file, secondSize(natural), angle), {}, out);
         extra = parseBag(textOf(second.data, lang), { roasters });
