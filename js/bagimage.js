@@ -7,8 +7,8 @@
 
 const LONG_SIDE = 2000;
 
-// the photo as a canvas, long side LONG_SIDE
-export async function photoCanvas(file) {
+// the photo as a canvas, long side `long` (LONG_SIDE unless asked otherwise); natural: its own long side
+export async function photoCanvas(file, long = LONG_SIDE) {
   let src;
   try {
     src = await createImageBitmap(file);
@@ -23,13 +23,14 @@ export async function photoCanvas(file) {
   }
   const w0 = src.width || src.naturalWidth, h0 = src.height || src.naturalHeight;
   if (!w0 || !h0) throw new Error('empty image');
-  const s = LONG_SIDE / Math.max(w0, h0);
+  const s = long / Math.max(w0, h0);
   const c = document.createElement('canvas');
   c.width = Math.round(w0 * s); c.height = Math.round(h0 * s);
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(src, 0, 0, c.width, c.height);
   src.close?.();
+  c.natural = Math.max(w0, h0);
   return c;
 }
 
@@ -106,9 +107,16 @@ export function darkestChannel(canvas) {
   return canvas;
 }
 
-// all three steps
+// all three steps; natural: the photo's own long side
 export async function prepare(file) {
   const c = await photoCanvas(file);
   const angle = textAngle(c);
-  return { canvas: darkestChannel(straighten(c, angle)), angle };
+  return { canvas: darkestChannel(straighten(c, angle)), angle, natural: c.natural };
+}
+
+// A second reading at another size catches what the first missed: small print in a bigger copy (up to
+// 3200 px, never more than the photo has), or, for a small photo, big letters in a smaller one.
+export function secondSize(natural) { return natural >= 2600 ? Math.min(natural, 3200) : 1400; }
+export async function prepareAt(file, long, angle) {
+  return darkestChannel(straighten(await photoCanvas(file, long), angle));
 }

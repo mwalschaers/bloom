@@ -6,8 +6,8 @@ Considra reads a photo of a coffee bag's label on the phone itself, with [Tesser
 |---|---|---|
 | `tesseract.esm.min.js`, `worker.min.js` | tesseract.js 7.0.0 (`dist/`) | Apache 2.0, `LICENSE-tesseract.js.md` |
 | `tesseract-core-simd-lstm.wasm.js`, `tesseract-core-lstm.wasm.js` | tesseract.js-core 7.0.0 | Apache 2.0, `LICENSE-tesseract.js-core` |
-| `lang/eng.traineddata.gz`, `lang/fra.traineddata.gz` | tessdata_best (integer) models, via `@tesseract.js-data/eng` and `@tesseract.js-data/fra` 1.0.0, folder `4.0.0_best_int` | Apache 2.0 (Tesseract's trained data) |
+| `lang/eng.traineddata.gz`, `lang/fra.traineddata.gz`, `lang/chi_sim.traineddata.gz` | tessdata_best (integer) models, via `@tesseract.js-data/eng`, `@tesseract.js-data/fra` and `@tesseract.js-data/chi_sim` 1.0.0, folder `4.0.0_best_int`. Chinese (simplified) is fetched only when someone picks Chinese as the label's language. | Apache 2.0 (Tesseract's trained data) |
 
 The SIMD core is used on every phone that supports WebAssembly SIMD (Chrome 91, Safari 16.4 and later); the plain core is the fallback.
 
-To update: `npm i tesseract.js @tesseract.js-data/eng @tesseract.js-data/fra`, copy the same files, and bump `OCR_CACHE` in `sw.js` so phones fetch the new ones.
+To update: `npm i tesseract.js @tesseract.js-data/eng @tesseract.js-data/fra @tesseract.js-data/chi_sim`, copy the same files, and bump `OCR_CACHE` in `sw.js` so phones fetch the new ones.

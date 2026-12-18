@@ -7,7 +7,7 @@ import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.20.3';
+export const VERSION = '1.21.0';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
@@ -139,7 +139,7 @@ export function privacy(el) {
       <li><b>Links.</b> Source links, such as those on the Safe water page, open other websites, which have their own privacy rules.</li>
       <li><b>Backups and other files.</b> Backups, research files and images you share are made on your phone and go only where you send them. The automatic backup writes to a file you choose; if that file is in a cloud folder such as Google Drive, that service keeps a copy under its own privacy rules.</li>
       <li><b>Share links.</b> When you share a recipe, its settings travel inside the link itself, after the # sign, which browsers never send to the website; the QR code holds the same link. Only the people you send the link to can read it, and opening it saves nothing until they choose to. Coffees, tastings and anything about you stay out of it. A water made from a city’s tap water travels as its minerals, without the city; its name goes as you typed it.</li>
-      <li><b>Scanning a bag.</b> “Fill from the bag” reads the photo of a label on your phone, with the open-source Tesseract text reader. “Scan the label” opens your phone’s camera app and reads the photo it hands back. Considra neither stores nor sends the photo, nor text you paste there. The first scan downloads the reader, about 7 MB, from the same site as the app, which then keeps it for offline use.</li>
+      <li><b>Scanning a bag.</b> “Fill from the bag” reads the photo of a label on your phone, with the open-source Tesseract text reader. “Scan the label” opens your phone’s camera app and reads the photo it hands back. Considra neither stores nor sends the photo, nor text you paste there. The first scan downloads the reader, about 7 MB, from the same site as the app, which then keeps it for offline use; reading Chinese labels takes about 1.7 MB more, fetched the first time you choose Chinese.</li>
     </ul>
 
     <h2>Research data</h2>

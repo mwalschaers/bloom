@@ -4,8 +4,8 @@
 // stored and nothing is sent anywhere. (A camera view inside the app, tried in 1.20.2, gave video
 // frames that read far worse than the camera app's photos, so Scan opens the camera app.)
 import { esc, toast, fmtDate } from './ui.js';
-import { parseBag } from './bagtext.js';
-import { prepare } from './bagimage.js';
+import { parseBag, mergeBag } from './bagtext.js';
+import { prepare, prepareAt, secondSize } from './bagimage.js';
 
 const FIELDS = [
   ['roaster', 'Roaster'], ['name', 'Coffee'], ['origin', 'Country'], ['region', 'Region'], ['producer', 'Producer or station'],
@@ -15,14 +15,20 @@ const VENDOR = new URL('../vendor/tesseract/', import.meta.url).href;
 // WebAssembly SIMD (Chrome 91, Safari 16.4 and later) makes reading about twice as fast
 const SIMD = (() => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } })();
 
+// the languages the reader knows, by the label's language (Chinese: about 1.7 MB more, fetched when first chosen)
+const LANGS = { latin: ['eng', 'fra'], zh: ['chi_sim', 'eng'] };
+const LANG_KEY = 'considra.bagLang';
 let worker = null; // a promise of the reader, shared by everyone who asks for it
+let workerLang = null;
 let progress = null; // who hears about the reader's progress at the moment
 let ready = false; // the reader has loaded
-function reader(onProgress) {
+async function reader(lang, onProgress) {
   progress = onProgress || progress;
+  if (worker && workerLang !== lang) await stopReader();
+  workerLang = lang;
   worker ||= (async () => {
     const { default: Tesseract } = await import('../vendor/tesseract/tesseract.esm.min.js');
-    const w = await Tesseract.createWorker(['eng', 'fra'], 1, {
+    const w = await Tesseract.createWorker(LANGS[lang], 1, {
       workerPath: `${VENDOR}worker.min.js`, workerBlobURL: false,
       corePath: `${VENDOR}${SIMD ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'}`,
       langPath: `${VENDOR}lang`, gzip: true, cacheMethod: 'none',
@@ -36,7 +42,24 @@ function reader(onProgress) {
   worker.catch(() => { worker = null; });
   return worker;
 }
-async function stopReader() { const w = worker; worker = null; progress = null; ready = false; try { await (await w)?.terminate(); } catch { /* never started, or already gone */ } }
+async function stopReader() { const w = worker; worker = null; workerLang = null; ready = false; try { await (await w)?.terminate(); } catch { /* never started, or already gone */ } }
+
+// The text of a reading. For Chinese the reader puts a space between characters more or less at random,
+// so lines are rebuilt from the words' positions: a space only where the label has a real gap.
+const HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+function textOf(data, lang) {
+  if (lang !== 'zh' || !data.blocks) return data.text || '';
+  const out = [];
+  for (const b of data.blocks) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
+    const h = l.rowAttributes?.rowHeight || (l.bbox.y1 - l.bbox.y0) || 1;
+    out.push((l.words || []).map((w, i) => {
+      const prev = l.words[i - 1];
+      const gap = prev ? w.bbox.x0 - prev.bbox.x1 : 0;
+      return (!prev ? '' : HAN.test(prev.text.slice(-1)) && HAN.test(w.text[0]) && gap < 0.45 * h ? '' : ' ') + w.text;
+    }).join(''));
+  }
+  return out.join('\n');
+}
 
 const show = (k, v, ranges) => {
   if (k === 'altitude') return `${v} m${ranges.altitude ? ` (middle of ${ranges.altitude[0]}–${ranges.altitude[1]} m)` : ''}`;
@@ -56,6 +79,7 @@ export function openBagSheet({ form, draft, roasters = [] }) {
   const canPaste = !!navigator.clipboard?.readText;
   dlg.innerHTML = `<h2 id="bag-h">Fill from the bag</h2>
     <p class="hint">Scan the label or paste its text, then tick what goes into the form. Everything is read on your phone; the photo isn’t kept.</p>
+    <label class="field bag-lang"><span class="field-label">Language on the label</span><select data-live="bag-lang"><option value="latin">English, French or similar</option><option value="zh">Chinese (中文)</option></select></label>
     <div class="actions-row bag-acts"><button type="button" class="btn primary" data-act="scan">Scan the label</button><button type="button" class="btn" data-act="pick">Choose a photo</button>${canPaste ? '<button type="button" class="btn" data-act="paste">Paste text</button>' : ''}</div>
     <input type="file" accept="image/*" hidden data-live="bag-file">
     <input type="file" accept="image/*" capture="environment" hidden data-live="bag-shot">
@@ -68,11 +92,15 @@ export function openBagSheet({ form, draft, roasters = [] }) {
   const $ = (s) => dlg.querySelector(s);
   const text = $('[data-live=bag-text]'), status = $('[data-live=bag-status]'), found = $('[data-live=bag-found]'), apply = $('[data-act=apply]');
   let result = { fields: {}, guessed: [], ranges: {} };
+  let extra = null; // what a second reading of the photo found; kept until the next photo or paste
+  const langSel = $('[data-live=bag-lang]');
+  try { if (LANGS[localStorage.getItem(LANG_KEY)]) langSel.value = localStorage.getItem(LANG_KEY); } catch { /* storage off */ }
+  langSel.addEventListener('change', () => { try { localStorage.setItem(LANG_KEY, langSel.value); } catch { /* storage off */ } });
   let busy = false;
 
   const current = (k) => { const v = draft[k]; return v == null ? '' : String(v); };
   function render() {
-    result = parseBag(text.value, { roasters });
+    result = mergeBag(parseBag(text.value, { roasters }), extra);
     const rows = FIELDS.filter(([k]) => result.fields[k] != null && String(result.fields[k]) !== current(k));
     if (!text.value.trim()) found.innerHTML = '';
     else if (!rows.length) found.innerHTML = `<p class="hint">${Object.keys(result.fields).length ? 'The form already has all of this.' : 'Nothing recognised yet. Lines such as “Origin: Ethiopia” or “Process: Washed” help.'}</p>`;
@@ -101,17 +129,29 @@ export function openBagSheet({ form, draft, roasters = [] }) {
     let stage = 'reader';
     try {
       status.textContent = 'Getting the text reader ready…';
-      const w = await reader((m) => {
-        if (m.status === 'recognizing text') status.textContent = `Reading the label… ${Math.round((m.progress || 0) * 100)} %`;
-        else if (!ready && /loading/.test(m.status)) status.textContent = 'Getting the text reader ready (about 7 MB, only the first time)…';
+      const lang = langSel.value;
+      let pass = 0, passes = 2;
+      const w = await reader(lang, (m) => {
+        if (m.status === 'recognizing text') status.textContent = `Reading the label… ${Math.round(((pass - 1 + (m.progress || 0)) / passes) * 100)} %`;
+        else if (!ready && /loading/.test(m.status)) status.textContent = `Getting the text reader ready (about ${lang === 'zh' ? '9' : '7'} MB, only the first time)…`;
       });
       stage = 'photo';
-      const { canvas } = await prepare(file); // 2000 px, straightened, light-on-colour text made legible
+      const { canvas, angle, natural } = await prepare(file); // 2000 px, straightened, light-on-colour text made legible
       stage = 'read';
       status.textContent = 'Reading the label…';
-      const { data } = await w.recognize(canvas);
-      text.value = (data.text || '').replace(/\n{3,}/g, '\n\n').trim();
+      const out = { text: true, blocks: lang === 'zh' };
+      pass = 1;
+      const first = await w.recognize(canvas, {}, out);
+      text.value = textOf(first.data, lang).replace(/\n{3,}/g, '\n\n').trim();
+      extra = null;
       render();
+      // a second reading at another size, unless the first found nearly everything
+      if (Object.keys(result.fields).length < 9) {
+        pass = 2;
+        const second = await w.recognize(await prepareAt(file, secondSize(natural), angle), {}, out);
+        extra = parseBag(textOf(second.data, lang), { roasters });
+        render();
+      }
       const n = Object.keys(result.fields).length;
       status.textContent = n ? `Read. ${n} field${n === 1 ? '' : 's'} found: check them, and fix the text above if something is off.` : 'Read, but nothing recognisable came out. Try a sharper photo closer to the label, or paste the text.';
     } catch (err) {
@@ -134,7 +174,7 @@ export function openBagSheet({ form, draft, roasters = [] }) {
     if (a === 'pick') file.click();
     if (a === 'scan') shot.click(); // straight to the phone's camera app, which hands the photo back
     if (a === 'paste') {
-      try { const s = await navigator.clipboard.readText(); if (s) { text.value = s; render(); } else toast('Nothing to paste: copy the label’s text first'); } catch { toast('Paste with a long press in the text box instead'); text.focus(); }
+      try { const s = await navigator.clipboard.readText(); if (s) { text.value = s; extra = null; render(); } else toast('Nothing to paste: copy the label’s text first'); } catch { toast('Paste with a long press in the text box instead'); text.focus(); }
     }
     if (a === 'apply') {
       const ks = [...dlg.querySelectorAll('.bag-row input:checked')].map((i) => i.dataset.k);
