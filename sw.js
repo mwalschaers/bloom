@@ -2,7 +2,7 @@
 // The fonts are part of the app; extended-Latin font files are cached the first time a page needs them.
 // The text reader for "Fill from the bag" (vendor/tesseract, about 7 MB) is fetched only when someone
 // scans a label, and kept in a cache of its own that app updates leave alone: bump OCR_CACHE when it changes.
-const VERSION = 'considra-1.20.1';
+const VERSION = 'considra-1.20.2';
 const OCR_CACHE = 'considra-ocr-7.0.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
