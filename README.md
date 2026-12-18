@@ -29,7 +29,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 | `js/qr.js` | QR code encoder (byte mode, versions 1–40), drawn as SVG |
 | `js/bagtext.js` | Reads the text of a coffee bag's label (typed, pasted or scanned) into coffee fields: roaster, name, country, region, producer, variety, process, altitude, roast date, tasting notes; English and French labels |
 | `js/bagimage.js` | Gets a label photo ready for the text reader: 2000 px, straightened when tilted, darkest colour channel (so light text on a coloured band reads too) |
-| `js/bagscan.js` | “Fill from the bag” sheet on the coffee form: scan a label with the camera inside the app (or choose a photo, or paste its text), tick what goes into the form |
+| `js/bagscan.js` | “Fill from the bag” sheet on the coffee form: scan a label with the phone’s camera app (or choose a photo, or paste its text), tick what goes into the form |
 | `vendor/tesseract/` | Tesseract.js 7 text reader (Apache 2.0) with English and French data, loaded only when someone scans a label and cached apart from the app; see its README |
 | `js/share.js` | Share a tasting as an image, drawn on the phone: Instagram post (4:5) or Story (9:16), with switches for the score, recipe, water and café |
 | `js/taste.js`, `js/lexicon.js` | Tastings brewed at home or poured at a café (café, city, coffee, roaster and method; brew details optional). Tasting form: SCA/WCR flavour-wheel descriptors plus about 140 extra ones and your own, each with intensity (faint/clear/dominant) and when you noticed it (aroma, hot, cooling, finish); acidity kind and character, mouthfeel, finish; extraction and strength feel; SCA CVA affective scores (1–9, cupping score S = 0.65625·Σ + 52.75) |

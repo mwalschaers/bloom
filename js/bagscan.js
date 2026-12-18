@@ -1,7 +1,8 @@
-// "Fill from the bag": a sheet on the coffee form. You scan the label with the camera inside the app
+// "Fill from the bag": a sheet on the coffee form. You scan the label with the phone's camera app
 // (or choose a photo, or paste the label's text); the picture is read on the phone by Tesseract, from
 // vendor/tesseract. You check what was found and tick what goes into the form. The picture is never
-// stored and nothing is sent anywhere.
+// stored and nothing is sent anywhere. (A camera view inside the app, tried in 1.20.2, gave video
+// frames that read far worse than the camera app's photos, so Scan opens the camera app.)
 import { esc, toast, fmtDate } from './ui.js';
 import { parseBag } from './bagtext.js';
 import { prepare } from './bagimage.js';
@@ -36,84 +37,6 @@ function reader(onProgress) {
   return worker;
 }
 async function stopReader() { const w = worker; worker = null; progress = null; ready = false; try { await (await w)?.terminate(); } catch { /* never started, or already gone */ } }
-
-const ICON = {
-  close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
-  light: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2.5 5.5 13.5H12l-1 8 7.5-11H12z"/></svg>',
-};
-const canFilm = () => !!navigator.mediaDevices?.getUserMedia && window.isSecureContext;
-
-/**
- * The camera, full screen inside the app: live view, a frame to fill with the label, the shutter,
- * the phone's light where it has one, and "Choose a photo" for a picture already taken.
- * onPhoto(blob) gets the picture; onGallery() is called (inside the tap) to open the gallery;
- * onFail(message) when there is no camera to use.
- */
-function openCamera({ onPhoto, onGallery, onFail }) {
-  const cam = document.createElement('dialog');
-  cam.className = 'camera';
-  cam.setAttribute('aria-label', 'Camera');
-  cam.innerHTML = `<video playsinline muted aria-hidden="true"></video>
-    <div class="cam-frame" aria-hidden="true"></div>
-    <div class="cam-top"><button type="button" class="cam-btn" data-cam="close" aria-label="Close the camera">${ICON.close}</button>
-      <p class="cam-hint" role="status">Starting the camera…</p>
-      <button type="button" class="cam-btn" data-cam="light" aria-label="Light" aria-pressed="false" hidden>${ICON.light}</button></div>
-    <div class="cam-bottom"><button type="button" class="cam-text" data-cam="gallery">Choose a photo</button>
-      <button type="button" class="cam-shutter" data-cam="shoot" aria-label="Take the photo" disabled></button><span></span></div>`;
-  document.body.append(cam);
-  const video = cam.querySelector('video'), hint = cam.querySelector('.cam-hint'), shoot = cam.querySelector('[data-cam=shoot]'), light = cam.querySelector('[data-cam=light]');
-  let stream = null, closed = false;
-  const stop = () => { stream?.getTracks().forEach((t) => t.stop()); stream = null; };
-  const close = () => { if (!closed) { closed = true; stop(); cam.close(); } };
-  const away = () => { if (document.hidden) close(); }; // the phone locked, or another app came up
-  document.addEventListener('visibilitychange', away);
-  cam.addEventListener('close', () => { closed = true; stop(); document.removeEventListener('visibilitychange', away); cam.remove(); });
-  cam.showModal();
-  shoot.focus();
-
-  (async () => {
-    try {
-      // ask for a sharp picture: phones give the closest size they have
-      stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 3840 }, height: { ideal: 2160 } } });
-      if (closed) { stop(); return; }
-      video.srcObject = stream;
-      await video.play();
-      const track = stream.getVideoTracks()[0];
-      if (track?.getCapabilities?.().torch) light.hidden = false;
-      track?.addEventListener('ended', () => { if (!closed) { close(); onFail('The camera stopped. Try again, or choose a photo.'); } });
-      shoot.disabled = false;
-      if (!cam.contains(document.activeElement) || document.activeElement.dataset.cam === 'close') shoot.focus();
-      hint.textContent = 'Fill the frame with the label and hold still.';
-    } catch (err) {
-      console.warn('camera', err);
-      close();
-      onFail(err?.name === 'NotAllowedError' || err?.name === 'SecurityError'
-        ? 'Considra may not use the camera. Allow it in the browser’s site settings, or choose a photo.'
-        : 'No camera could be started. Choose a photo instead.');
-    }
-  })();
-
-  cam.addEventListener('click', async (e) => {
-    const a = e.target.closest('[data-cam]')?.dataset.cam;
-    if (a === 'close') close();
-    if (a === 'gallery') { close(); onGallery(); }
-    if (a === 'light') {
-      const on = light.getAttribute('aria-pressed') !== 'true';
-      try { await stream?.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); light.setAttribute('aria-pressed', String(on)); } catch { light.hidden = true; }
-    }
-    if (a === 'shoot' && stream && video.videoWidth) {
-      shoot.disabled = true;
-      // the frame on screen, at the camera's full size
-      const c = document.createElement('canvas');
-      c.width = video.videoWidth; c.height = video.videoHeight;
-      c.getContext('2d').drawImage(video, 0, 0);
-      cam.classList.add('shot'); // a short flash, so you see it was taken
-      const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.92));
-      close();
-      if (blob) onPhoto(blob); else onFail('The photo couldn’t be taken. Try again, or choose a photo.');
-    }
-  });
-}
 
 const show = (k, v, ranges) => {
   if (k === 'altitude') return `${v} m${ranges.altitude ? ` (middle of ${ranges.altitude[0]}–${ranges.altitude[1]} m)` : ''}`;
@@ -203,19 +126,13 @@ export function openBagSheet({ form, draft, roasters = [] }) {
   }
   const file = $('[data-live=bag-file]'), shot = $('[data-live=bag-shot]');
   for (const f of [file, shot]) f.addEventListener('change', () => { scan(f.files?.[0]); f.value = ''; });
-  // the reader (about 7 MB the first time) gets ready while you frame the label
-  const warmUp = () => reader().catch(() => {});
 
   dlg.addEventListener('click', async (e) => {
     if (e.target === dlg) { dlg.close(); return; }
     const a = e.target.closest('[data-act]')?.dataset.act;
     if (a === 'close') dlg.close();
     if (a === 'pick') file.click();
-    if (a === 'scan') {
-      if (!canFilm()) { shot.click(); return; } // the phone's own camera app, where the browser can't film
-      warmUp();
-      openCamera({ onPhoto: scan, onGallery: () => file.click(), onFail: (msg) => { status.textContent = msg; $('[data-act=pick]').focus(); } });
-    }
+    if (a === 'scan') shot.click(); // straight to the phone's camera app, which hands the photo back
     if (a === 'paste') {
       try { const s = await navigator.clipboard.readText(); if (s) { text.value = s; render(); } else toast('Nothing to paste: copy the label’s text first'); } catch { toast('Paste with a long press in the text box instead'); text.focus(); }
     }
