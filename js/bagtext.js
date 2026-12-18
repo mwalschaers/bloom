@@ -25,7 +25,11 @@ const LABELS = [
   ['altitude', 'altitude|elevation|altura|hohe|hoogte|altitudine|alt\\.', 1],
   ['roastDate', 'torrefie le|torrefie|date de torrefaction|roasted on|roast date|roasted|roast|geroestet am|gerostet am|gebrand op|tostado el|tostado|torrefatto il', 1, 1],
   ['roasterNotes', 'notes de degustation|notes aromatiques|notes|tasting notes|flavou?r notes|cup notes|cupping notes|in the cup|we taste|aromes|smaakprofiel|smaaknoten|geschmack|notas de cata|notas|note di degustazione', 1, 1],
+  ['roasterNotes', 'flavou?rs?|saveurs?|sabor', 1], // not "anywhere": "(Flavor Curve)" is a chart title
   [null, 'recolte|harvest|harvested|crop|cosecha|ernte|oogst|raccolto', 1],
+  // cupping-sheet rows (Aroma, Acidity, Body …) and trade details, so their values don't spill into a neighbour
+  // (soft: they don't mark the start of the label table, which the coffee's name sits above)
+  [null, 'aroma|aromas|aftertaste|arriere-gout|acidity|acidite|body|balance|lot ?size|quality|trade', 1, 0, 0, 1],
   [null, 'dluo|ddm|best before|a consommer de preference avant le|use by|bbd|mhd|tht|degassing until|degazage|open after', 1, 1],
   [null, 'poids net|net weight|poids|weight|netto|peso neto|peso|net', 1],
   [null, 'ingredients|ingredienten|zutaten', 1],
@@ -33,7 +37,7 @@ const LABELS = [
 ];
 // "Torréfié filtre" and the like are roast styles, not dates; "Lecho washing station" keeps its "station"
 const NOT_A_LABEL = /^(torrefie (filtre|espresso|omni)|roast(ed)? for (filter|espresso)|filter roast|espresso roast|omni roast)/;
-const LABEL_RE = LABELS.map(([field, words, bare, anywhere, startOnly]) => ({ field, bare: !!bare, anywhere: !!anywhere, startOnly: !!startOnly, re: new RegExp(`(?:^|[^a-z0-9])(${words})(?=$|[^a-z0-9])`, 'g') }));
+const LABEL_RE = LABELS.map(([field, words, bare, anywhere, startOnly, soft]) => ({ field, bare: !!bare, anywhere: !!anywhere, startOnly: !!startOnly, soft: !!soft, re: new RegExp(`(?:^|[^a-z0-9])(${words})(?=$|[^a-z0-9])`, 'g') }));
 
 // ---- countries (the producing countries Considra knows, in several languages) ----
 const COUNTRY_ALIASES = {
@@ -106,6 +110,7 @@ export function titleCase(s) {
   return s.split(/(\s+)/).map((w, i) => {
     if (/^\s+$/.test(w) || /\d/.test(w)) return w;
     if (KEEP_UPPER.has(w.replace(/[^A-Z]/g, ''))) return w;
+    if (/^[B-DF-HJ-NP-TV-XZ]{2,3}$/.test(w)) return w; // a code with no vowel, such as WX or SHB
     if (w === 'COE') return 'CoE';
     const low = w.toLowerCase();
     if (i > 0 && SMALL.has(low)) return low;
@@ -189,7 +194,7 @@ function isNoise(s) {
   const crumbs = toks.filter((t) => { const w = t.replace(/[^\p{L}\d]/gu, ''); return w && (w.length <= 2 || /^(\p{L})\1\1$/u.test(w)) && !/\d/.test(w) && !['AA', 'AB', 'PB', 'de', 'la', 'el', 'y', 'of', 'El', 'La', 'Le', 'De', 'Du', 'Lot', '&'].includes(w || t); });
   return good.length / toks.length < 0.7 || crumbs.length / toks.length > 0.4 || !toks.some((t) => /\p{L}{4,}/u.test(t));
 }
-const JUNK_LINE = /flavou?r|best before|degassing|\bday \d|semaines|weeks|optimal tasting|evolution aromatique|how to brew|scan me|www\.|https?:|@|instagram|torrefie (filtre|espresso|omni)|filter roast|espresso roast|omni ?roast|for filter|pour filtre|cafe en grains|coffee beans|ingredients?|net weight|poids net/;
+const JUNK_LINE = /flavou?r|best before|degassing|\bday \d|semaines|weeks|optimal tasting|evolution aromatique|how to brew|scan me|www\.|https?:|@|instagram|torrefie (filtre|espresso|omni)|filter roast|espresso roast|omni ?roast|for filter|pour filtre|cafe en grains|coffee beans|ingredients?|net weight|poids net|\b(since|depuis|seit|desde|sinds) (19|20)\d\d\b|\bsharing stories\b/;
 const RADAR_WORDS = /^(?:acidity|sweetness|intensity|body|fermented|umami|chocolate ?& ?cacao|caramel|nuts|spices|tea-like|stone fruits?|tropical fruits?|citrus fruits?|berries|floral|bitterness|aftertaste|balance|clean cup|[\s\d|/]+)$/;
 const ADDRESS = /\b(rue|street|st\.|avenue|av\.|road|rd\.|straat|strasse|strase|chaussee|boulevard|bd|place|plein|weg|lane|via|calle|laan)\b/;
 
@@ -209,7 +214,7 @@ function cleanValue(v) {
 }
 
 // Finds the labels in one line. Returns [{field, start, end}] (end = where the value starts).
-function labelsIn(line, f) {
+function labelsIn(line, f, table = false) {
   // a little OCR noise may come before the first label: symbols, or one or two letters
   const lead = (/^(?:[^\p{L}\p{N}]+|(?:\p{L}{1,2}|\p{Ll}{3})(?=[^\p{L}])[^\p{L}\p{N}]*)*/u.exec(line) || [''])[0].length;
   const cands = [];
@@ -240,9 +245,22 @@ function labelsIn(line, f) {
     if (c.startOnly && at > lead) continue;
     if (!atStart) {
       // in the middle of a line a label must look like one: a capital letter, after a value
-      if (c.anywhere) { if (!capital && !afterSep) continue; } else if (!(capital && found.length && /[\p{L}\d.)]\s*$/u.test(line.slice(0, at)))) continue;
+      const midOk = c.anywhere ? capital || afterSep : capital && found.length && /[\p{L}\d.)]\s*$/u.test(line.slice(0, at));
+      if (!midOk) {
+        // a table that prints the value first: "1,450 masl ALTITUDE", "Washed PROCESS ACIDITY Lemon".
+        // The label is in capitals after a value that isn't, and nothing but another label follows it;
+        // once two lines read like that (table), what follows may be anything, such as a second column.
+        const next = chosen[chosen.indexOf(c) + 1];
+        const pre = line.slice(found.length ? found[found.length - 1].end : 0, at);
+        const last = pre.trim().split(/\s+/).pop() || ''; // "SÉCHAGE ALTITUDE" is a row of headings
+        const valueFirst = !found.length && word === word.toUpperCase() && letters(word) >= 4 && /[\p{Ll}\d]/u.test(last) && letters(pre) >= 2
+          && (table || !cleanValue(line.slice(end)) || (next && /^\s+$/.test(line.slice(end, next.at)) && line.slice(next.at, next.end) === line.slice(next.at, next.end).toUpperCase()));
+        if (!valueFirst) continue;
+        found.push({ field: c.field, start: at, end, valueFirst: true, soft: c.soft });
+        continue;
+      }
     } else if (!c.bare && !afterSep) continue;
-    found.push({ field: c.field, start: at, end });
+    found.push({ field: c.field, start: at, end, soft: c.soft });
   }
   return found;
 }
@@ -250,12 +268,19 @@ function labelsIn(line, f) {
 // Splits the label text into [{fields:[…], value}] pairs, plus lines with no label at all.
 function scan(lines) {
   const items = [];
+  const table = lines.filter((l) => labelsIn(l, fold(l))[0]?.valueFirst).length >= 2 || lines.filter((l) => labelsIn(l, fold(l), true)[0]?.valueFirst).length >= 2;
   for (const line of lines) {
     const f = fold(line);
-    const labs = labelsIn(line, f);
+    const labs = labelsIn(line, f, table);
     if (!labs.length) { items.push({ text: line }); continue; }
+    const soft = labs.every((l) => l.soft);
     const pre = line.slice(0, labs[0].start);
-    if (letters(pre) >= 3 && !isNoise(pre)) items.push({ text: cleanValue(pre), partial: true });
+    if (labs[0].valueFirst) {
+      const f0 = labs.shift().field;
+      const v = cleanValue(pre);
+      items.push({ fields: [f0], value: f0 === 'altitude' ? pre.replace(ARROWS, ' ').trim() : v, line, valueFirst: true, soft });
+      if (!labs.length) continue;
+    } else if (letters(pre) >= 3 && !isNoise(pre)) items.push({ text: cleanValue(pre), partial: true });
     // group labels that sit next to each other ("Région / Region:", "VARIÉTÉ/ RÉGION/ ALTITUDE")
     const groups = [];
     for (const l of labs) {
@@ -264,9 +289,10 @@ function scan(lines) {
     }
     groups.forEach((g, i) => {
       const rawValue = line.slice(g.end, i + 1 < groups.length ? groups[i + 1].start : line.length);
+      if (!rawValue.trim() && items[items.length - 1]?.valueFirst && items[items.length - 1].line === line) return; // "… TRADE BALANCE" with its value lost
       const value = cleanValue(rawValue);
       const fields = [...new Set(g.fields)];
-      items.push({ fields, value: fields.includes('altitude') && fields.length === 1 ? rawValue.replace(ARROWS, ' ').trim() : value, combined: fields.length > 1, line, only: groups.length === 1 && !letters(pre) });
+      items.push({ fields, value: fields.includes('altitude') && fields.length === 1 ? rawValue.replace(ARROWS, ' ').trim() : value, combined: fields.length > 1, line, only: groups.length === 1 && !letters(pre), soft });
     });
   }
   return items;
@@ -292,7 +318,7 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   };
   items.forEach((it, idx) => {
     if (it.fields) {
-      if (firstLabel < 0) firstLabel = idx;
+      if (firstLabel < 0 && !it.soft) firstLabel = idx;
       const head = pending[0];
       // "Ferme Alasitas" right after a FERME heading is the rest of its value, not a new label
       if (head && head.fields.length === 1 && head.parts.length && it.only && it.fields.length === 1 && it.fields[0] === head.fields[0]) {
@@ -377,11 +403,18 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
     else if (block.length) break;
     if (block.length === 2) break;
   }
+  // "ECUADOR PACAMARA WX" over "FINCA CRUZ LOMA GALO MORALES": the farm line names the producer
+  const FARM = /^(?:finca|hacienda|fazenda|(?:farm|estate|ferme|domaine|sitio|quinta)\s)/; // OCR may glue "FINCACRUZLOMA"
+  if (block.length === 2 && FARM.test(fold(block[1])) && !FARM.test(fold(block[0]))) {
+    const farm = cleanValue(block.pop()).replace(/\s+\d$/, '');
+    if (!out.producer && letters(farm) >= 6) { out.producer = tidy(farm); guessed.add('producer'); }
+  }
   let name = block.map((l) => cleanValue(l)).join(' ');
   if (name) {
     const c = findCountry(name);
-    // "Bolivie - Los Rodriguez [Geisha Washed Lot 4]", "KENYA – RUERA PB – LOT #031"
-    if (c && !/\p{L}{4,}/u.test(name.slice(0, c.at)) && /^\s*[-–—:|,]/.test(name.slice(c.end))) {
+    // "Bolivie - Los Rodriguez [Geisha Washed Lot 4]", "KENYA – RUERA PB – LOT #031", "ECUADOR PACAMARA WX"
+    const sep = /^\s*[-–—:|,]/.test(name.slice(c?.end));
+    if (c && !/\p{L}{4,}/u.test(name.slice(0, c.at)) && (sep || (c.at <= 1 && /^\s+\p{L}{3,}/u.test(name.slice(c.end)) && (!out.origin || out.origin === c.country)))) {
       if (!out.origin) out.origin = c.country;
       name = name.slice(c.end).replace(/^\s*[-–—:|,]\s*/, '');
     }
@@ -400,7 +433,7 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
     if (v) { out.variety = VARIETY_OF[v]; guessed.add('variety'); }
   }
   if (out.altitude == null) {
-    const l = body.find((x) => /\d{3,4}\s*(?:[-–—]\s*\d{3,4}\s*)?(?:m\b|masl|m\.?s\.?n\.?m|msnm|meters|metres|metros)/i.test(x));
+    const l = body.find((x) => /\d[.,']?\d{3}\s*(?:[-–—]\s*\d[.,']?\d{3}\s*)?(?:m\b|mas[l1!|i]?\b|m\.?a\.?s\.?l|m\.?s\.?n\.?m|msnm|meters|metres|metros)|\b\d{3}\s*(?:m\b|masl\b)/i.test(x));
     const a = l && altitudeOf(l);
     if (a) { out.altitude = a.value; out.altitudeRange = a.range; guessed.add('altitude'); }
   }

@@ -3,6 +3,7 @@
 // what goes into the form. The photo is never stored and nothing is sent anywhere.
 import { esc, toast, fmtDate } from './ui.js';
 import { parseBag } from './bagtext.js';
+import { prepare } from './bagimage.js';
 
 const FIELDS = [
   ['roaster', 'Roaster'], ['name', 'Coffee'], ['origin', 'Country'], ['region', 'Region'], ['producer', 'Producer or station'],
@@ -27,17 +28,6 @@ async function reader(onProgress) {
   return worker;
 }
 async function stopReader() { const w = worker; worker = null; try { await w?.terminate(); } catch { /* already gone */ } }
-
-// the photo, upright and at most 2000 px long: larger is slower and reads no better
-async function photoCanvas(file) {
-  const bmp = await createImageBitmap(file);
-  const s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close?.();
-  return c;
-}
 
 const show = (k, v, ranges) => {
   if (k === 'altitude') return `${v} m${ranges.altitude ? ` (middle of ${ranges.altitude[0]}–${ranges.altitude[1]} m)` : ''}`;
@@ -107,7 +97,7 @@ export function openBagSheet({ form, draft, roasters = [] }) {
         else if (first && /loading/.test(m.status)) status.textContent = 'Getting the text reader ready (about 7 MB, only the first time)…';
       });
       stage = 'photo';
-      const canvas = await photoCanvas(file);
+      const { canvas } = await prepare(file); // 2000 px, straightened, light-on-colour text made legible
       stage = 'read';
       status.textContent = 'Reading the label…';
       const { data } = await w.recognize(canvas);

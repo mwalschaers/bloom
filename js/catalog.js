@@ -35,7 +35,7 @@ export const VARIETIES = [
 
 // [name, city]
 export const ROASTERS = [
-  ['Substance', 'Paris'], ['Datura', 'Paris'], ['Tanat', 'Paris'], ['Terres de Café', 'Paris'], ['The Picky Chemist', 'Beaufays'],
+  ['Substance', 'Paris'], ['Datura', 'Paris'], ['Tanat', 'Paris'], ['Terres de Café', 'Paris'], ['The Picky Chemist', 'Beaufays'], ['Coffea Circulor', 'Prague'],
   ['Goût & Co', 'Chengdu'], ['Big Sur', 'Shanghai'], ['Coutume', 'Paris'], ['Belleville Brûlerie', 'Paris'], ['Café Lomi', 'Paris'],
   ['KB Coffee Roasters', 'Paris'], ['Kawa', 'Paris'], ['Hexagone', 'Paris'], ['OR Coffee', 'Ghent'], ['Caffènation', 'Antwerp'],
   ['MOK', 'Brussels'], ['Tim Wendelboe', 'Oslo'], ['April', 'Copenhagen'], ['Coffee Collective', 'Copenhagen'],
