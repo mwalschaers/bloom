@@ -9,7 +9,7 @@ export const uid = () => Date.now().toString(36) + Math.random().toString(36).sl
 function empty() {
   return {
     version: 1,
-    beans: [], recipes: [], waters: [], tastings: [],
+    beans: [], recipes: [], waters: [], tastings: [], roasts: [],
     concentrates: PRESET_CONCENTRATES.map((c) => ({ ...c, id: uid() })),
     customNotes: [],
     settings: { unit: 'ppm' },
@@ -40,7 +40,7 @@ export function save() {
 export const isMemoryOnly = () => memoryOnly;
 export const onChange = (f) => listeners.add(f);
 
-const COLLECTIONS = ['beans', 'recipes', 'waters', 'tastings', 'concentrates', 'customNotes'];
+const COLLECTIONS = ['beans', 'recipes', 'waters', 'tastings', 'concentrates', 'customNotes', 'roasts'];
 
 export const get = (col, id) => db[col].find((x) => x.id === id);
 export function upsert(col, item) {
@@ -56,7 +56,7 @@ export function upsert(col, item) {
 export function remove(col, id) {
   db[col] = db[col].filter((x) => x.id !== id);
   // Unlink references so nothing dangles
-  if (col === 'beans') { db.recipes.forEach((r) => r.beanId === id && (r.beanId = '')); db.tastings.forEach((t) => t.beanId === id && (t.beanId = '')); }
+  if (col === 'beans') { db.recipes.forEach((r) => r.beanId === id && (r.beanId = '')); db.tastings.forEach((t) => t.beanId === id && (t.beanId = '')); db.roasts.forEach((r) => r.beanId === id && (r.beanId = '')); }
   if (col === 'recipes') { db.recipes.forEach((r) => r.parentId === id && (r.parentId = '')); db.tastings.forEach((t) => t.recipeId === id && (t.recipeId = '')); }
   if (col === 'waters') { db.recipes.forEach((r) => r.waterId === id && (r.waterId = '')); db.tastings.forEach((t) => t.waterId === id && (t.waterId = '')); }
   save();
@@ -84,6 +84,8 @@ export function importJSON(text, mode = 'merge') {
     // keep research IDs stable when moving to a new phone
     const s = data.settings || {};
     if (s.researchId && s.researchSecret && !db.settings.researchId) Object.assign(db.settings, { researchId: s.researchId, researchSecret: s.researchSecret });
+    // roasts in the backup: bring the Roasts tab back with them
+    if (data.roasts?.length && !db.settings.roasting) Object.assign(db.settings, { roasting: true, ...(s.roasterName && !db.settings.roasterName ? { roasterName: s.roasterName } : {}) });
   }
   save();
   return COLLECTIONS.reduce((n, c) => n + (data[c]?.length || 0), 0);

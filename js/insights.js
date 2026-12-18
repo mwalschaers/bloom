@@ -2,7 +2,7 @@
 import { db, get } from './store.js';
 import { esc, num, trim0, topbar, readout, empty, select, scale, bindDraft, fmtDate, hooks } from './ui.js';
 import { scatter, chartBlock, dataTable, overallClass, OVERALL_STEPS } from './charts.js';
-import { beanLabel, beanName, beanShort, recipeName, waterName, extractionYield, tastingScore, tastingOverall, restDays, waterFor, cupLabel } from './model.js';
+import { beanLabel, beanName, beanShort, recipeName, waterName, extractionYield, tastingScore, tastingOverall, restDays, waterFor, cupLabel, roastStats, roastForBean } from './model.js';
 import { fingerprintBlock, categoryBlock, profileBlock } from './analysis.js';
 import { toUnit, UNITS, MM } from './chem.js';
 
@@ -24,7 +24,17 @@ const XVARS = {
   grind: ['Grind setting (number)', (t) => { const g = String(t.brew?.grind ?? '').match(/-?\d+(?:[.,]\d+)?/); return g ? parseFloat(g[0].replace(',', '.')) : null; }],
   acidity: ['Acidity intensity (0–5)', (t) => t.intensity?.acidity],
   body: ['Body intensity (0–5)', (t) => t.intensity?.body],
+  // your own roasts (home roasting): offered once there is a roast
+  rdtr: ['Roast: development (% of the roast)', (t) => roastStats(roastForBean(t.beanId)).dtr, 'roast'],
+  rdev: ['Roast: development time (s)', (t) => roastStats(roastForBean(t.beanId)).dev, 'roast'],
+  rtime: ['Roast: roast time (s)', (t) => roastStats(roastForBean(t.beanId)).duration, 'roast'],
+  rloss: ['Roast: weight loss (%)', (t) => roastStats(roastForBean(t.beanId)).loss, 'roast'],
+  rfc: ['Roast: first crack temperature (°C)', (t) => roastForBean(t.beanId)?.fcTemp, 'roast'],
+  rend: ['Roast: drop temperature (°C)', (t) => roastForBean(t.beanId)?.endTemp, 'roast'],
+  rcharge: ['Roast: charge temperature (°C)', (t) => roastForBean(t.beanId)?.charge, 'roast'],
+  rcolour: ['Roast: colour', (t) => roastForBean(t.beanId)?.colour, 'roast'],
 };
+const xOptions = () => Object.entries(XVARS).filter(([, v]) => v[2] !== 'roast' || db.roasts?.length);
 const YVARS = { score: ['Cupping score', tastingScore], overall: ['Overall (1–9)', tastingOverall] };
 
 export function view(el) {
@@ -33,6 +43,7 @@ export function view(el) {
   const ts = db.tastings.filter((t) => CUPS[state.cups](t) && (!state.bean || t.beanId === state.bean) && inPeriod(t));
   const cafeCount = db.tastings.filter((t) => t.cafe).length;
   const unitShort = UNITS[db.settings.unit || 'ppm'].short;
+  if (!XVARS[state.x] || (XVARS[state.x][2] === 'roast' && !db.roasts?.length)) state.x = 'ratio';
   const xLabel = (k) => (k === 'gh' || k === 'kh' ? `${XVARS[k][0]} (${unitShort})` : XVARS[k][0]);
 
   const cupsPick = cafeCount || state.cups !== 'home' ? scale('cups', state.cups, ['home', 'cafe', 'all'], { labels: ['Your brews', 'Café cups', 'All cups'], required: true, cls: 'cups', label: 'Which cups' }) : '';
@@ -71,11 +82,11 @@ export function view(el) {
     movers = chartBlock({
       id: 'ins-movers', title: 'What moves your scores',
       sub: f ? `Across ${f.n} cups: correlation r = ${f.r.toFixed(2)}, and the fitted line changes ${yName.toLowerCase()} by ${f.b >= 0 ? '+' : ''}${trim0(f.b, 2)} per unit. With few cups this is a hint, not a law.` : 'Log a few more cups to fit a line.',
-      chart: `<div class="filters">${select('x', state.x, Object.entries(XVARS).map(([k, v]) => [k, xLabel(k)]), { label: 'Horizontal axis' })}${select('y', state.y, Object.entries(YVARS).map(([k, v]) => [k, v[0]]), { label: 'Vertical axis' })}</div>${r.svg}`,
+      chart: `<div class="filters">${select('x', state.x, xOptions().map(([k]) => [k, xLabel(k)]), { label: 'Horizontal axis' })}${select('y', state.y, Object.entries(YVARS).map(([k, v]) => [k, v[0]]), { label: 'Vertical axis' })}</div>${r.svg}`,
       table: dataTable(['Date', 'Coffee', xLabel(state.x), yName], pts.map((p) => [fmtDate(p.t.date), cupLabel(p.t), trim0(p.x, 2), p.y])),
     });
   } else {
-    movers = `<section class="chart-block"><div class="chart-head"><h2>What moves your scores</h2></div><div class="filters">${select('x', state.x, Object.entries(XVARS).map(([k, v]) => [k, xLabel(k)]), { label: 'Horizontal axis' })}${select('y', state.y, Object.entries(YVARS).map(([k, v]) => [k, v[0]]), { label: 'Vertical axis' })}</div><p class="chart-sub">Fewer than two cups have both values. Score more cups, or pick another variable.</p></section>`;
+    movers = `<section class="chart-block"><div class="chart-head"><h2>What moves your scores</h2></div><div class="filters">${select('x', state.x, xOptions().map(([k]) => [k, xLabel(k)]), { label: 'Horizontal axis' })}${select('y', state.y, Object.entries(YVARS).map(([k, v]) => [k, v[0]]), { label: 'Vertical axis' })}</div><p class="chart-sub">Fewer than two cups have both values. Score more cups, or pick another variable.</p></section>`;
   }
 
   // Leaderboards

@@ -12,6 +12,8 @@ import { installTooltip } from './charts.js';
 import { loadExamples, removeExamples, hasExamples } from './examples.js';
 import { masthead } from './emblem.js';
 import * as backup from './backup.js';
+import * as roast from './roast.js';
+import { db, onChange } from './store.js';
 
 const ID = '([\\w-]+)';
 const routes = [
@@ -36,6 +38,10 @@ const routes = [
   [new RegExp(`^/taste/${ID}/edit$`), (el, m) => taste.edit(el, m[1]), 'taste'],
   [new RegExp(`^/taste/${ID}/share$`), (el, m) => share.screen(el, m[1]), 'taste'],
   [/^\/(?:i|import)\/([jz23][A-Za-z0-9_-]+)$/, (el, m) => link.importScreen(el, m[1]), 'brew'],
+  [/^\/roasts$/, (el) => roast.list(el), 'roasts', true],
+  [/^\/roasts\/new$/, (el, m, q) => roast.edit(el, null, q), 'roasts'],
+  [new RegExp(`^/roasts/${ID}$`), (el, m) => roast.detail(el, m[1]), 'roasts'],
+  [new RegExp(`^/roasts/${ID}/edit$`), (el, m) => roast.edit(el, m[1]), 'roasts'],
   [/^\/insights$/, (el) => insights.view(el), 'insights', true],
   [/^\/settings$/, (el) => settings.view(el), 'settings'],
   [/^\/privacy$/, (el) => settings.privacy(el), 'settings'],
@@ -77,6 +83,11 @@ function addGear(el) {
 }
 
 hooks.rerender = () => render({ keepScroll: true });
+// the Roasts tab shows only for people who switched on home roasting in Settings
+const roastTab = document.querySelector('#tabs a[data-tab=roasts]');
+const showRoastTab = () => { roastTab.hidden = !db.settings.roasting; };
+showRoastTab();
+onChange(showRoastTab);
 window.addEventListener('hashchange', () => render());
 
 // Example data buttons can live on any screen

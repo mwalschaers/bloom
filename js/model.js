@@ -10,6 +10,20 @@ export const CAFE_METHODS = METHODS.flatMap((m) => (m === 'Espresso' ? [m, 'Spro
 export const PROCESSES = ['Washed', 'Natural', 'Honey', 'Anaerobic', 'Carbonic maceration', 'Wet-hulled', 'Co-fermented', 'Experimental', 'Other'];
 export const ROASTS = ['Ultra-light', 'Light', 'Medium-light', 'Medium', 'Medium-dark', 'Dark'];
 
+// Home roasting (an option in Settings): what a roast's weights and times work out to
+export function roastStats(r) {
+  const n = (v) => (v == null || v === '' || !isFinite(v) ? null : +v);
+  const g = n(r?.green), w = n(r?.roasted), y = n(r?.yellowTime), fc = n(r?.fcTime), end = n(r?.endTime);
+  const loss = g > 0 && w > 0 && w < g ? (100 * (g - w)) / g : null;
+  const dev = fc != null && end != null && end > fc ? end - fc : null;
+  return {
+    loss, duration: end, dev, dtr: dev != null && end > 0 ? (100 * dev) / end : null,
+    drying: y != null && (end == null || y < end) ? y : null,
+    maillard: y != null && fc != null && fc > y ? fc - y : null,
+  };
+}
+export const roastForBean = (id) => (id ? (db.roasts || []).find((r) => r.beanId === id) : null);
+
 export const recipeWater = (r) => (r?.dose > 0 && r?.ratio > 0 ? r.dose * r.ratio : null);
 
 export function newRecipe() {

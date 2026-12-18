@@ -1,5 +1,5 @@
 // Settings: backups, install help, your own descriptors.
-import { db, importJSON, remove, isMemoryOnly, requestPersistence } from './store.js';
+import { db, importJSON, remove, isMemoryOnly, requestPersistence, setSetting } from './store.js';
 import { esc, topbar, toast, hooks, scale } from './ui.js';
 import { CAT } from './lexicon.js';
 import { famIcon } from './glyphs.js';
@@ -7,10 +7,10 @@ import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.21.2';
+export const VERSION = '1.22.0';
 
 export function view(el) {
-  const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length]];
+  const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length], ...(db.roasts?.length ? [['roasts', db.roasts.length]] : [])];
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   el.innerHTML = `${topbar('Settings', { back: '#/taste' })}
   <div class="pad">
@@ -27,6 +27,11 @@ export function view(el) {
 
     ${standalone ? '' : `<h2>Install on your phone</h2>
     <p>In Chrome, open the menu (the three dots at the top right) and tap <b>Install app</b> or <b>Add to home screen</b>. Considra then gets its own icon, opens full screen and works offline. On an iPhone, use Safari’s Share button, then <b>Add to Home Screen</b>.</p>`}
+
+    <h2>Home roasting</h2>
+    <label class="switch"><input type="checkbox" data-act="roasting" ${db.settings.roasting ? 'checked' : ''}>Show the Roasts tab</label>
+    <p class="hint">For people who roast their own coffee: a log of each batch with its weights, times and temperatures, a roast timer, and a coffee for every batch, so its tastings show what each roast gave.</p>
+    ${db.settings.roasting ? `<label class="field"><span class="field-label">Roaster name on your roasts’ coffees</span><input type="text" data-live="roaster-name" value="${esc(db.settings.roasterName || '')}" placeholder="Home roast"></label><p class="hint">Used for the coffees of roasts you save from now on.</p>` : ''}
 
     <h2>Research data</h2>
     <p>A first look at an anonymised format for an open coffee dataset. Nothing is sent anywhere: the file stays with you.</p>
@@ -74,6 +79,13 @@ export function view(el) {
   });
   requestPersistence().then((ok) => { const p = el.querySelector('[data-live=persist]'); if (p) p.textContent = ok ? 'The browser has agreed to keep this data even when the phone is short of space.' : 'Tip: installing the app makes it much less likely that the browser clears its data.'; });
   const file = el.querySelector('[data-file]');
+  el.addEventListener('change', (e) => {
+    if (e.target.dataset.act !== 'roasting') return;
+    setSetting('roasting', e.target.checked);
+    toast(e.target.checked ? 'The Roasts tab is on' : 'The Roasts tab is off; your roasts stay saved');
+    hooks.rerender();
+  });
+  el.addEventListener('input', (e) => { if (e.target.dataset.live === 'roaster-name') setSetting('roasterName', e.target.value.trim()); });
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;

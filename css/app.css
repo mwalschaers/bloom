@@ -382,7 +382,8 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; font-varia
   display: flex; justify-content: center; background: var(--surface); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
 }
-#tabs .tabs-inner { display: grid; grid-template-columns: repeat(5, 1fr); width: 100%; max-width: 560px; }
+#tabs .tabs-inner { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); width: 100%; max-width: 600px; }
+#tabs a[hidden] { display: none; }
 #tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; height: var(--nav-h); color: var(--ink-2); text-decoration: none; font-size: 12px; font-weight: 500; }
 #tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 #tabs a[aria-current=page] { color: var(--ink); }
@@ -475,3 +476,42 @@ table.data { width: 100%; border-collapse: collapse; font-size: 14px; font-varia
 .bag-note { display: block; font-size: 13px; color: var(--ink-2); }
 .bag-sheet .bag-acts { display: grid; grid-template-columns: 1fr 1fr; }
 .bag-acts .primary, .bag-acts .btn:last-child:nth-child(2) { grid-column: 1 / -1; }
+/* Home roasting */
+.batch-no { flex: none; min-width: 46px; font: 600 24px/1 var(--cond); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+h2.form-h { margin: 28px 0 8px; }
+.roast-go { width: 100%; margin: 4px 0 6px; }
+:root { --ph-dry: #d6bd6e; --ph-mai: #b06c34; --ph-dev: #5a321d; }
+@media (prefers-color-scheme: dark) { :root { --ph-dry: #c9ad55; --ph-mai: #c47c43; --ph-dev: #93603f; } }
+.phases { margin: 18px 0 4px; }
+.phase-bar { display: flex; gap: 2px; height: 16px; border-radius: 4px; overflow: hidden; }
+.phase-bar span { min-width: 3px; }
+.ph-yellow { background: var(--ph-dry); } .ph-fc { background: var(--ph-mai); } .ph-end { background: var(--ph-dev); }
+.phase-key { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.phase-key li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto 3.2em; gap: 10px; align-items: baseline; font-variant-numeric: tabular-nums; }
+.phase-key .key { width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+.phase-key b { font: 600 20px var(--cond); }
+.phase-key li > span:last-child { color: var(--ink-2); text-align: right; }
+.roast-curve { width: 100%; height: auto; display: block; overflow: visible; }
+.roast-curve .grid { stroke: var(--line); stroke-width: 1; }
+.roast-curve .tick { fill: var(--ink-2); font-size: 11px; font-variant-numeric: tabular-nums; }
+.roast-curve .bean-line { fill: none; stroke: var(--cherry); stroke-width: 2; stroke-linejoin: round; }
+.roast-curve .bean-dot { fill: var(--cherry); stroke: var(--surface); stroke-width: 2; }
+.roast-curve .charge-dot { fill: var(--paper); stroke: var(--cherry); stroke-width: 2; }
+.roast-curve .set-line { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.roast-curve .pt-label { fill: var(--ink); font-size: 11px; }
+.key.bean { background: var(--cherry); }
+.key.set { background: none; border-radius: 0; height: 0; width: 16px; border-top: 2px dashed var(--ink-2); }
+dialog.roast-timer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; padding: max(12px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); background: var(--paper); color: var(--ink); overflow-y: auto; box-sizing: border-box; }
+dialog.roast-timer::backdrop { background: var(--paper); }
+.rt-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.rt-top h2 { margin: 0; font-size: 20px; }
+.rt-time { font: 500 104px/0.95 var(--cond); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; margin: 14px 0 4px; }
+.rt-phase { font-size: 18px; min-height: 26px; margin: 0 0 16px; color: var(--ink-2); }
+.rt-phase b { color: var(--cherry); font: 600 22px var(--cond); }
+.rt-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px; }
+.rt-big .btn.huge { min-width: 0; min-height: 76px; font-size: 22px; }
+.rt-big .btn:disabled { opacity: 0.45; }
+.rt-log { list-style: none; padding: 0; margin: 18px 0 8px; border-top: 1px solid var(--line); }
+.rt-log li { display: grid; grid-template-columns: minmax(0, 1fr) auto 118px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.rt-log b { font: 600 22px var(--cond); }
+.rt-log .with-unit input { padding-right: 34px; }

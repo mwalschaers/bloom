@@ -1,7 +1,7 @@
 // Coffees (beans): list, detail with flavour fingerprint, editor.
 import { db, get, upsert, remove } from './store.js';
 import { esc, num, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, today } from './ui.js';
-import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall, recipeName, restFor } from './model.js';
+import { PROCESSES, ROASTS, beanLabel, tastingsFor, tastingScore, tastingOverall, recipeName, restFor, roastForBean } from './model.js';
 import { fingerprintBlock, profileBlock } from './analysis.js';
 import { notFound } from './brew.js';
 import { datalists } from './catalog.js';
@@ -37,6 +37,7 @@ export function detail(el, id) {
   el.innerHTML = `${topbar(b.name || 'Coffee', { back: '#/beans', actions: `<a class="btn" href="#/beans/${b.id}/edit">Edit</a>` })}
   <div class="pad">
     ${b.roaster ? `<p class="lede">${esc(b.roaster)}</p>` : ''}
+    ${roastForBean(b.id) ? `<p class="hint">From your roast, <a href="#/roasts/${roastForBean(b.id).id}">batch ${esc(roastForBean(b.id).batch)}</a>. Its origin, variety, process and roast date follow the roast.</p>` : ''}
     ${readout([[ts.length, ts.length === 1 ? 'tasting' : 'tastings'], scores.length ? [avg(scores).toFixed(1), 'average score'] : null, rs ? [rs.rest, rs.frozen ? 'days rest' : 'days off roast'] : null])}
     <div class="actions-row"><a class="btn primary big" href="#/taste/new?bean=${b.id}">Log a tasting</a><a class="btn big" href="#/brew/new?bean=${b.id}">New recipe</a></div>
     <dl class="facts">
