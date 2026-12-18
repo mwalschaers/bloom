@@ -4,7 +4,7 @@
 // stored and nothing is sent anywhere. (A camera view inside the app, tried in 1.20.2, gave video
 // frames that read far worse than the camera app's photos, so Scan opens the camera app.)
 import { esc, toast, fmtDate } from './ui.js';
-import { parseBag, mergeBag } from './bagtext.js';
+import { parseBag, mergeBag, layoutText } from './bagtext.js';
 import { prepare, prepareAt, secondSize } from './bagimage.js';
 
 const FIELDS = [
@@ -44,21 +44,15 @@ async function reader(lang, onProgress) {
 }
 async function stopReader() { const w = worker; worker = null; workerLang = null; ready = false; try { await (await w)?.terminate(); } catch { /* never started, or already gone */ } }
 
-// The text of a reading. For Chinese the reader puts a space between characters more or less at random,
-// so lines are rebuilt from the words' positions: a space only where the label has a real gap.
-const HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
-function textOf(data, lang) {
-  if (lang !== 'zh' || !data.blocks) return data.text || '';
-  const out = [];
+// The text of a reading, rebuilt from the words and their positions (layoutText in bagtext.js): a row of
+// headings side by side keeps each heading over its own values, and Chinese gets spaces only at real gaps.
+function textOf(data) {
+  if (!data.blocks) return data.text || '';
+  const lines = [];
   for (const b of data.blocks) for (const p of b.paragraphs || []) for (const l of p.lines || []) {
-    const h = l.rowAttributes?.rowHeight || (l.bbox.y1 - l.bbox.y0) || 1;
-    out.push((l.words || []).map((w, i) => {
-      const prev = l.words[i - 1];
-      const gap = prev ? w.bbox.x0 - prev.bbox.x1 : 0;
-      return (!prev ? '' : HAN.test(prev.text.slice(-1)) && HAN.test(w.text[0]) && gap < 0.45 * h ? '' : ' ') + w.text;
-    }).join(''));
+    lines.push({ h: l.rowAttributes?.rowHeight || (l.bbox.y1 - l.bbox.y0) || 1, words: (l.words || []).map((w) => ({ t: w.text, x0: w.bbox.x0, x1: w.bbox.x1 })) });
   }
-  return out.join('\n');
+  return layoutText(lines);
 }
 
 const show = (k, v, ranges) => {
@@ -139,17 +133,17 @@ export function openBagSheet({ form, draft, roasters = [] }) {
       const { canvas, angle, natural } = await prepare(file); // 2000 px, straightened, light-on-colour text made legible
       stage = 'read';
       status.textContent = 'Reading the label…';
-      const out = { text: true, blocks: lang === 'zh' };
+      const out = { text: true, blocks: true };
       pass = 1;
       const first = await w.recognize(canvas, {}, out);
-      text.value = textOf(first.data, lang).replace(/\n{3,}/g, '\n\n').trim();
+      text.value = textOf(first.data).replace(/\n{3,}/g, '\n\n').trim();
       extra = null;
       render();
       // a second reading at another size, unless the first found nearly everything (10 of the 11 fields)
       if (Object.keys(result.fields).length < 10) {
         pass = 2;
         const second = await w.recognize(await prepareAt(file, secondSize(natural), angle), {}, out);
-        extra = parseBag(textOf(second.data, lang), { roasters });
+        extra = parseBag(textOf(second.data), { roasters });
         render();
       }
       const n = Object.keys(result.fields).length;

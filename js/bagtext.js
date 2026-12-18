@@ -26,6 +26,7 @@ const LABELS = [
   ['roastDate', 'torrefie le|torrefie|date de torrefaction|roasted on|roast date|roasted|roast|geroestet am|gerostet am|gebrand op|tostado el|tostado|torrefatto il', 1, 1],
   ['roasterNotes', 'notes de degustation|notes aromatiques|notes|tasting notes|flavou?r notes|cup notes|cupping notes|in the cup|we taste|aromes|smaakprofiel|smaaknoten|geschmack|notas de cata|notas|note di degustazione', 1, 1],
   ['roasterNotes', 'flavou?rs?|saveurs?|sabor', 1], // not "anywhere": "(Flavor Curve)" is a chart title
+  ['roasterNotes', 'degustation', 0], // "Notes de dégustation :" with its first word lost; needs the colon
   ['roastLevel', 'roast level|roast degree|roast profile|roast style|degre de torrefaction|niveau de torrefaction|torrefaction|tueste|rostgrad|brandgraad', 1],
   [null, 'recolte|harvest|harvested|crop|cosecha|ernte|oogst|raccolto', 1],
   // cupping-sheet rows (Aroma, Acidity, Body …) and trade details, so their values don't spill into a neighbour
@@ -150,11 +151,21 @@ const HAN_VARIETIES = {
 };
 for (const [v, zh] of Object.entries(HAN_VARIETIES)) if (VARIETIES.includes(v)) for (const w of zh.split('|')) VARIETY_OF[vkey(w)] = v;
 Object.assign(VARIETY_OF, { geisha: 'Gesha', gesha: 'Gesha', catuai: 'Catuaí', bourbonrose: 'Pink Bourbon', rosebourbon: 'Pink Bourbon', mocha: 'Mokka', ruiru: 'Ruiru 11', ethiopianheirloom: 'Heirloom', heirlooms: 'Heirloom' });
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
 function normVariety(part) {
   const p = part.trim().replace(/\s+/g, ' ');
   if (!p) return '';
   const k = vkey(p);
   if (VARIETY_OF[k]) return VARIETY_OF[k];
+  if (k.length >= 5 && /^[a-z]+$/.test(k)) { // one letter misread: "beisha"
+    const near = Object.keys(VARIETY_OF).filter((v) => /^[a-z]+$/.test(v) && Math.abs(v.length - k.length) <= 1 && editDistance(v, k) === 1);
+    if (near.length && new Set(near.map((v) => VARIETY_OF[v])).size === 1) return VARIETY_OF[near[0]];
+  }
   if (HAN.test(p)) { // "瑰夏 Gesha", "原生种 Heirloom": one variety written twice
     const hits = [...new Set(p.split(/\s+/).map((t) => VARIETY_OF[vkey(t)]).filter(Boolean))];
     if (hits.length === 1) return hits[0];
@@ -179,12 +190,15 @@ const SMALL = new Set(['de', 'la', 'el', 'del', 'los', 'las', 'y', 'of', 'and', 
 // Title Case for text printed in capitals; anything already in mixed case is left alone
 export function titleCase(s) {
   if (/[a-zà-ÿ]/.test(s)) return s;
-  return s.split(/(\s+)/).map((w, i) => {
+  const parts = s.split(/(\s+)/);
+  return parts.map((w, i) => {
     if (/^\s+$/.test(w) || /\d/.test(w)) return w;
     if (KEEP_UPPER.has(w.replace(/[^A-Z]/g, ''))) return w;
     if (/^[B-DF-HJ-NP-TV-XZ]{2,3}$/.test(w)) return w; // a code with no vowel, such as WX or SHB
     if (w === 'COE') return 'CoE';
     const low = w.toLowerCase();
+    // Spanish articles start a name ("Hacienda La Esmeralda", "Finca El Jardin"), except after de ("Finca de la Paz")
+    if (i > 0 && /^(la|el|los|las)$/.test(low) && !/^(de|del)$/i.test(parts[i - 2] || '')) return low[0].toUpperCase() + low.slice(1);
     if (i > 0 && SMALL.has(low)) return low;
     return low.replace(/(^|[-'’(\[/])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
   }).join('');
@@ -202,16 +216,25 @@ function notesOf(s) {
 
 // a line like "VIOLET BLUEBERRY MANGO" (the separators lost by OCR): split it with the flavour lexicon
 const DESCRIPTORS = new Set([...NOTES.values()].map((n) => fold(n.label || n)));
+// words that go with the descriptor next to them: "white peach", "oolong tea", "orange blossom"
+const NOTE_BEFORE = new Set(['white', 'black', 'green', 'red', 'yellow', 'pink', 'dark', 'ripe', 'dried', 'candied', 'fresh', 'wild', 'stone', 'blood', 'brown', 'cane', 'milk']);
+const NOTE_AFTER = new Set(['tea', 'blossom', 'blossoms', 'flower', 'flowers', 'juice', 'jam', 'candy', 'syrup', 'sugar', 'pie', 'zest', 'peel', 'wine', 'honey']);
 function lexiconItems(line) {
   const w = fold(line).replace(/[^a-z\s-]/g, ' ').split(/\s+/).filter((x) => x.length > 1);
-  if (w.length < 3 || w.length > 10) return null;
+  if (w.length < 3 || w.length > 12) return null;
   const items = []; let hits = 0, loose = [];
+  const flush = () => { if (loose.length) items.push(loose.join(' ')); loose = []; };
   for (let i = 0; i < w.length;) {
     const two = i + 1 < w.length ? `${w[i]} ${w[i + 1]}` : '';
-    const one = DESCRIPTORS.has(w[i]) ? w[i] : DESCRIPTORS.has(w[i].replace(/s$/, '')) ? w[i] : '';
-    if (two && DESCRIPTORS.has(two)) { if (loose.length) items.push(loose.join(' ')); loose = []; items.push(two); hits++; i += 2; } else if (one) { if (loose.length) items.push(loose.join(' ')); loose = []; items.push(one); hits++; i++; } else { loose.push(w[i]); i++; }
+    const one = DESCRIPTORS.has(w[i]) || DESCRIPTORS.has(w[i].replace(/s$/, ''));
+    if (two && DESCRIPTORS.has(two)) { flush(); items.push(two); hits++; i += 2; }
+    else if (one) {
+      const pre = loose.length === 1 && NOTE_BEFORE.has(loose[0]) ? loose.pop() + ' ' : '';
+      flush(); items.push(pre + w[i]); hits++; i++;
+      if (i < w.length && NOTE_AFTER.has(w[i]) && !DESCRIPTORS.has(w[i])) { items[items.length - 1] += ' ' + w[i]; i++; }
+    } else { loose.push(w[i]); i++; }
   }
-  if (loose.length) items.push(loose.join(' '));
+  flush();
   return hits >= 3 && hits / items.length >= 0.6 ? items : null;
 }
 
@@ -266,12 +289,12 @@ function isNoise(s) {
   if (letters(s) < 3) return true;
   const toks = s.split(/\s+/).filter((t) => t && !/^[-–—|/•:;,.→]+$/.test(t));
   if (!toks.length) return true;
-  const good = toks.filter((t) => /^[(\[#"'«]?[\p{L}\d][\p{L}\d'’.\-&/#+]*[)\]"'».,:;!?]*$/u.test(t));
+  const good = toks.filter((t) => /^[(\[#"'«+±~]?[\p{L}\d][\p{L}\d'’.\-&/#+°]*[)\]"'».,:;!?]*$/u.test(t));
   // stray pairs of letters ("pS", "EE", "Ee") are what OCR makes of a bag's texture
   const crumbs = toks.filter((t) => { const w = t.replace(/[^\p{L}\d]/gu, ''); return w && (w.length <= 2 || /^(\p{L})\1\1$/u.test(w)) && !/\d/.test(w) && !['AA', 'AB', 'PB', 'de', 'la', 'el', 'y', 'of', 'El', 'La', 'Le', 'De', 'Du', 'Lot', '&'].includes(w || t); });
-  return good.length / toks.length < 0.7 || crumbs.length / toks.length > 0.4 || !toks.some((t) => /\p{L}{4,}/u.test(t));
+  return good.length / toks.length < 0.7 || crumbs.length / toks.length > 0.4 || !toks.some((t) => /\p{L}{4,}|\d{3,}/u.test(t)); // "Omo/ +1900m" says something
 }
-const JUNK_LINE = /flavou?r|best before|degassing|\bday \d|semaines|weeks|optimal tasting|evolution aromatique|how to brew|scan me|www\.|https?:|@|instagram|torrefie (filtre|espresso|omni)|filter roast|espresso roast|omni ?roast|for filter|pour filtre|cafe en grains|coffee beans|ingredients?|net weight|poids net|\b(since|depuis|seit|desde|sinds) (19|20)\d\d\b|\bsharing stories\b/;
+const JUNK_LINE = /flavou?r|best before|degassing|\bday \d|semaines|weeks|optimal tasting|evolution aromatique|how to brew|scan me|www\.|https?:|@|instagram|torrefie (filtre|espresso|omni)|\bfiltre\b|filter roast|espresso roast|omni ?roast|for filter|pour filtre|cafe en grains|coffee beans|ingredients?|net weight|poids net|\b(since|depuis|seit|desde|sinds) (19|20)\d\d\b|\bsharing stories\b/;
 const RADAR_WORDS = /^(?:acidity|sweetness|intensity|body|fermented|umami|chocolate ?& ?cacao|caramel|nuts|spices|tea-like|stone fruits?|tropical fruits?|citrus fruits?|berries|floral|bitterness|aftertaste|balance|clean cup|[\s\d|/]+)$/;
 const ADDRESS = /\b(rue|street|st\.|avenue|av\.|road|rd\.|straat|strasse|strase|chaussee|boulevard|bd|place|plein|weg|lane|via|calle|laan)\b/;
 
@@ -400,6 +423,8 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   const rawLines = raw.split('\n').map((l) => joinHan(l.replace(/[ \t\u00a0\u3000]+/g, ' ').trim())).filter(Boolean);
   // a mostly Chinese label keeps all its lines; on a bilingual one, Chinese lines count only when they hold a label or a name we know
   const zhLabel = hanCount(raw) >= 12 && hanCount(raw) >= letters(raw.replace(/[\u3400-\u9fff\uf900-\ufaff]/g, '')) / 2;
+  const onlyLabels = (l) => { const ls = labelsIn(l, fold(l)); if (!ls.length) return false; let rest = l; for (const x of [...ls].reverse()) rest = rest.slice(0, x.start) + rest.slice(x.end); return /^[\s/|&:]*$/.test(rest); };
+  for (let i = 0; i + 1 < rawLines.length; i++) if (/\/\s*$/.test(rawLines[i]) && onlyLabels(rawLines[i]) && onlyLabels(rawLines[i + 1])) rawLines.splice(i, 2, rawLines[i] + ' ' + rawLines[i + 1]);
   const lines = rawLines.filter((l) => !isCjk(l) || zhLabel || HAN_HINT.test(l));
   const items = scan(lines);
   const got = { origin: [], region: [], producer: [], variety: [], process: [], altitude: [], roastLevel: [], roastDate: [], roasterNotes: [] };
@@ -409,6 +434,18 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   const take = (fields, value) => {
     if (fields.length === 1) { if (fields[0] && value) got[fields[0]].push(value); return; }
     const parts = value.split(/\s*\/\s*/);
+    const real = parts.map((x) => x.trim()).filter((x) => letters(x) || /\d/.test(x));
+    if (real.length < fields.filter(Boolean).length) {
+      // a value went missing ("Embu County/ 00m" under VARIÉTÉ/ RÉGION/ ALTITUDE): place the rest by what they look like
+      const left = fields.filter(Boolean);
+      const put = (f, v) => { got[f].push(v); left.splice(left.indexOf(f), 1); };
+      for (const v of real) {
+        if (left.includes('altitude') && /\d{2,4}\s*(?:m\b|masl|米)|^\+?\d{3,4}$/i.test(v)) put('altitude', v);
+        else if (left.includes('variety') && VARIETY_OF[vkey(v.split(/\s+/)[0])]) put('variety', v);
+        else { const f = ['region', 'origin', 'producer', 'process', 'variety'].find((x) => left.includes(x)); if (f) put(f, v); }
+      }
+      return;
+    }
     fields.forEach((fl, i) => { if (fl && parts[i]) got[fl].push(i === fields.length - 1 ? parts.slice(i).join('/') : parts[i]); });
   };
   items.forEach((it, idx) => {
@@ -449,6 +486,13 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   }
   if (!out.origin) for (const v of got.origin) { const c = HAN.test(v) && fuzzyCountry(v); if (c) { out.origin = c; break; } }
   if (!out.origin && got.origin[0] && letters(got.origin[0]) >= 3) out.origin = tidy(got.origin[0]);
+  // "Cañas Verdes, +1700 masl": the altitude written after the region
+  got.region = got.region.map((v) => {
+    const m = /[,;/–-]?\s*\+?\s*(\d[\d.,']*\s*(?:[-–]\s*\d[\d.,']*\s*)?(?:m\b|masl|m\.?a\.?s\.?l\.?|msnm|meters|metres|metros|米|mas[1!|i]?\b)\.?)\s*$/i.exec(v);
+    if (!m || !/\p{L}{3,}/u.test(v.slice(0, m.index))) return v;
+    if (!/mas[1!|i]?\.?$/i.test(m[1])) got.altitude.push(m[1]); // "+700 mas" was "+1700 masl": too doubtful to keep
+    return v.slice(0, m.index).trim();
+  });
   if (got.region.length) out.region = tidy([...new Set(got.region)].join(', '));
   const prod = [];
   for (const v of got.producer.map(tidy)) if (v && !prod.some((p) => fold(p).includes(fold(v)) || fold(v).includes(fold(p)))) prod.push(v);
@@ -459,7 +503,8 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   const recent = (d) => { if (!d) return null; const t = Date.parse(d); return t <= today.getTime() + 7 * 864e5 && t >= today.getTime() - 3 * 365 * 864e5 ? d : null; };
   for (const v of got.roastDate) { const d = recent(dateOf(v)); if (d) { out.roastDate = d; break; } }
   for (const v of [...got.roastLevel, ...got.roastDate.filter((x) => !dateOf(x))]) { const r = roastLevelOf(v); if (r) { out.roastLevel = r; break; } }
-  if (got.roasterNotes.length) out.roasterNotes = notesOf(got.roasterNotes[0]);
+  const notes = got.roasterNotes.find((v) => !JUNK_LINE.test(fold(v))); // not "Optimal tasting window"
+  if (notes) out.roasterNotes = notesOf(notes);
 
   // ---- clues without a label ----
   const free = items.filter((it) => it.text != null).map((it) => it.text);
@@ -513,7 +558,7 @@ export function parseBag(text, { roasters = [], today = new Date() } = {}) {
   const before = (firstLabel < 0 ? items : items.slice(0, firstLabel)).filter((it) => it.text != null && !it.partial).map((it) => it.text);
   const isTitle = (l) => {
     const f = fold(l);
-    if (isNoise(l) || JUNK_LINE.test(f) || RADAR_WORDS.test(f.replace(/[^a-z&\- ]/g, ' ').replace(/\s+/g, ' ').trim()) || ADDRESS.test(f)) return false;
+    if (isNoise(cleanValue(l)) || /[:：]/.test(l) || JUNK_LINE.test(f) || RADAR_WORDS.test(f.replace(/[^a-z&\- ]/g, ' ').replace(/\s+/g, ' ').trim()) || ADDRESS.test(f)) return false;
     // the roaster's name, maybe with "Coffee", "Roasters", "咖啡" after it
     if (hit && !fold(l).replace(fold(hit), ' ').replace(/\b(coffee|roasters?|roastery|roasting|co|company|cafe|caffe|kaffee|koffie|torrefacteurs?|torrefaction|brulerie)\b|咖啡|烘焙|[^a-z0-9\u3400-\u9fff]/g, '').trim()) return false;
     if (l.split(/\s*[|/•]\s*/).length >= 3 || barParts(l) || dateOf(l)) return false; // a notes line, a details line, a date
@@ -602,4 +647,58 @@ export function mergeBag(a, b) {
     if (k === 'altitude' && b.ranges.altitude) ranges.altitude = b.ranges.altitude;
   }
   return { fields, guessed: [...guessed], ranges };
+}
+
+/**
+ * The text of a photo from the reader's words and their positions: lines = [{ h, words: [{ t, x0, x1 }] }],
+ * top to bottom. Two things plain text loses:
+ * - a row of headings side by side with their values under them (\"PRODUCTEURS  MÉTHODE DE SÉCHAGE  VARIÉTÉ/ RÉGION/ ALTITUDE\"):
+ *   the columns are written out one after the other, each heading over its own values;
+ * - Chinese: no space between characters unless the label has a real gap.
+ */
+export function layoutText(lines) {
+  const segs = (l) => {
+    const out = [];
+    l.words.forEach((w, i) => {
+      const prev = l.words[i - 1], gap = prev ? w.x0 - prev.x1 : 0;
+      if (!prev || gap > 1.6 * l.h) { out.push({ t: w.t, x0: w.x0, x1: w.x1 }); return; }
+      const s = out[out.length - 1];
+      s.t += (HAN.test(prev.t.slice(-1)) && HAN.test(w.t[0]) && gap < 0.45 * l.h ? '' : ' ') + w.t;
+      s.x1 = w.x1;
+    });
+    return out;
+  };
+  const startsWithLabel = (t) => { const ls = labelsIn(t, fold(t)); return ls.length && ls[0].start <= 1 && ls[0].field !== 'roastDate'; };
+  // stray marks next to the table (a QR code read as "es") don't count
+  const junk = (s) => letters(s.t) <= 2 && !/\d/.test(s.t);
+  const out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const all = segs(lines[i]), head = all.filter((s) => !junk(s));
+    if (head.length < 2 || !head.every((s) => startsWithLabel(s.t))) { out.push(all.map((s) => s.t).join(' ')); continue; }
+    // a row of headings: the columns start where they start, and the next lines fall into them
+    const cols = head.map((s) => ({ x0: s.x0, x1: s.x1, lines: [s.t] }));
+    const colOf = (s, h) => {
+      let k = 0;
+      while (k + 1 < cols.length && s.x0 >= cols[k + 1].x0 - h) k++;
+      // a heading well to the right of the last column, read later: a column of its own
+      if (k === cols.length - 1 && s.x0 > cols[k].x1 + 2 * h && startsWithLabel(s.t)) { cols.push({ x0: s.x0, x1: s.x1, lines: [] }); k++; }
+      cols[k].x1 = Math.max(cols[k].x1, s.x1);
+      return k;
+    };
+    let j = i + 1;
+    for (; j < lines.length && j <= i + 12; j++) {
+      const ss = segs(lines[j]).filter((s) => !junk(s));
+      // a part that runs on into the next column means the table is over
+      if (ss.some((s) => { let k = 0; while (k + 1 < cols.length && s.x0 >= cols[k + 1].x0 - lines[j].h) k++; return k + 1 < cols.length && s.x1 > cols[k + 1].x0 + lines[j].h; })) break;
+      for (const s of ss) cols[colOf(s, lines[j].h)].lines.push(s.t);
+    }
+    for (const c of cols) {
+      // a heading may run over two lines (\"MÉTHODE DE\" / \"SÉCHAGE\"): capitals and no digit
+      let n = 1;
+      while (n < c.lines.length && /\p{Lu}/u.test(c.lines[n]) && c.lines[n] === c.lines[n].toUpperCase() && !/\d/.test(c.lines[n]) && n < 3) n++;
+      out.push(c.lines.slice(0, n).join(' '), ...c.lines.slice(n));
+    }
+    i = j - 1;
+  }
+  return out.join('\n');
 }
