@@ -102,19 +102,24 @@ export function cvaScore(scores) {
   return Math.round((0.65625 * sum + 52.75) * 4) / 4;
 }
 
+// A descriptor of your own: its family, and a group within it ("Stone fruit") when you chose one.
+// The group places it in the picker and on the radar (stone fruit has its own axis).
+export const groupOf = (c) => (CAT[c.cat]?.groups.some((g) => g.label === c.group) ? c.group : '');
+const customInfo = (c) => ({ id: c.id, label: c.label, cat: c.cat, group: groupOf(c) || 'Your notes', ownGroup: groupOf(c), sca: false, custom: true });
+
 // Resolve a note id against the lexicon and the user's custom notes
 export function noteInfo(id, custom = []) {
   const n = NOTES.get(id);
   if (n) return n;
   const c = custom.find((x) => x.id === id);
-  if (c) return { id, label: c.label, cat: c.cat, group: 'Your notes', sca: false, custom: true };
+  if (c) return customInfo(c);
   return { id, label: id, cat: 'other', group: '', sca: false };
 }
 
 export function searchNotes(q, custom = [], scaOnly = false) {
   const s = q.trim().toLowerCase();
   if (!s) return [];
-  const all = [...NOTES.values(), ...custom.map((c) => ({ id: c.id, label: c.label, cat: c.cat, group: 'Your notes', sca: false, custom: true }))];
+  const all = [...NOTES.values(), ...custom.map(customInfo)];
   return all
     .filter((n) => (!scaOnly || n.sca || n.custom) && (n.label.toLowerCase().includes(s) || n.group.toLowerCase().includes(s)))
     .sort((a, b) => (a.label.toLowerCase().startsWith(s) ? 0 : 1) - (b.label.toLowerCase().startsWith(s) ? 0 : 1) || a.label.localeCompare(b.label))

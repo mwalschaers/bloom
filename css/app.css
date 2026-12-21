@@ -515,3 +515,5 @@ dialog.roast-timer::backdrop { background: var(--paper); }
 .rt-log li { display: grid; grid-template-columns: minmax(0, 1fr) auto 118px; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .rt-log b { font: 600 22px var(--cond); }
 .rt-log .with-unit input { padding-right: 34px; }
+/* your descriptors in Settings: family and group */
+.row select.note-group { flex: none; width: auto; max-width: 46%; min-height: 40px; padding: 4px 8px; font-size: 14px; }

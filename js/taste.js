@@ -1,7 +1,7 @@
 // Tasting log: list, the tasting form (flavour picker, structure, extraction feel, CVA scores) and the tasting page.
 import { db, get, upsert, remove, uid } from './store.js';
 import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, nowLocal, chips, scale } from './ui.js';
-import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDITY_FEEL, MOUTHFEEL, FINISH, FINISH_LENGTH, PHASES, cvaScore, noteInfo, searchNotes, slug } from './lexicon.js';
+import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDITY_FEEL, MOUTHFEEL, FINISH, FINISH_LENGTH, PHASES, cvaScore, noteInfo, searchNotes, slug, groupOf } from './lexicon.js';
 import { CAFE_METHODS, beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo, cafeLabel, cupCoffee, cupCoffeeFull } from './model.js';
 import { datalists } from './catalog.js';
 import { dotplot } from './charts.js';
@@ -13,6 +13,8 @@ import { cupAxes, meanAxes, flavourRadar } from './radar.js';
 const EXT_LABELS = ['Sour, thin', 'A bit sour', 'Balanced', 'A bit bitter', 'Bitter, drying'];
 const STR_LABELS = ['Watery', 'A bit weak', 'Right', 'A bit strong', 'Heavy'];
 const INT_LABELS = ['Faint', 'Clear', 'Dominant'];
+// Groups of a flavour family, for filing a descriptor of your own ("Fruity" → "Stone fruit")
+const groupOptions = (cat, value = '') => `<option value="">${esc(`${CAT[cat]?.label || 'Family'} in general`)}</option>${(CAT[cat]?.groups || []).map((g) => `<option value="${esc(g.label)}" ${g.label === value ? 'selected' : ''}>${esc(g.label)}</option>`).join('')}`;
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 export function list(el) {
@@ -88,7 +90,9 @@ export function edit(el, id, params = {}) {
       <div data-live="picker"></div>
       <div data-live="selected"></div>
       <details class="tool"><summary>Add a descriptor of your own</summary>
-        <div class="grid2">${field('Descriptor', '<input type="text" data-custom="label" placeholder="e.g. Rose hip">')}${field('Family', `<select data-custom="cat">${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>`)}</div>
+        ${field('Descriptor', '<input type="text" data-custom="label" placeholder="e.g. White peach">')}
+        <div class="grid2">${field('Family', `<select data-custom="cat">${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>`)}${field('Group', `<select data-custom="group">${groupOptions(CATEGORIES[0].id)}</select>`)}</div>
+        <p class="hint">The group places it next to similar notes and on the right axis of the radar.</p>
         <button type="button" class="btn" data-act="add-custom">Add and select</button>
       </details>
     </section>
@@ -167,6 +171,10 @@ export function edit(el, id, params = {}) {
     el.querySelector('[data-live=cats]').innerHTML = CATEGORIES.map((c) => `<button type="button" class="cat ${pick.cat === c.id ? 'on' : ''}" data-act="cat" data-cat="${c.id}" aria-pressed="${pick.cat === c.id}">${famIcon(c.id)}${esc(c.label)}</button>`).join('');
   };
   const isOn = (nid) => d.notes.some((n) => n.id === nid);
+  const setCustomCat = (cat) => {
+    const s = el.querySelector('[data-custom=cat]'); if (!s || !CAT[cat]) return;
+    s.value = cat; el.querySelector('[data-custom=group]').innerHTML = groupOptions(cat);
+  };
   const noteChip = (n) => `<button type="button" class="note ${isOn(n.id) ? 'on' : ''} ${n.sca ? 'sca' : ''}" data-act="note" data-id="${esc(n.id)}" aria-pressed="${isOn(n.id)}">${esc(n.label)}</button>`;
   const renderPicker = () => {
     const box = el.querySelector('[data-live=picker]');
@@ -177,9 +185,12 @@ export function edit(el, id, params = {}) {
     }
     const c = CAT[pick.cat];
     if (!c) { box.innerHTML = ''; return; }
-    const customs = db.customNotes.filter((x) => x.cat === c.id).map((x) => ({ id: x.id, label: x.label, sca: false }));
-    const groups = c.groups.map((g) => ({ label: g.label, notes: g.notes.map((n) => NOTES.get(slug(Array.isArray(n) ? n[0] : n))).filter((n) => !pick.scaOnly || n.sca) })).filter((g) => g.notes.length);
-    if (customs.length) groups.push({ label: 'Your notes', notes: customs });
+    // your own notes sit in the group you gave them (unless only SCA descriptors are shown), the rest under Your notes
+    const customs = db.customNotes.filter((x) => x.cat === c.id).map((x) => ({ id: x.id, label: x.label, sca: false, group: groupOf(x) }));
+    const groups = c.groups.map((g) => ({ label: g.label, notes: [...g.notes.map((n) => NOTES.get(slug(Array.isArray(n) ? n[0] : n))).filter((n) => !pick.scaOnly || n.sca),
+      ...(pick.scaOnly ? [] : customs.filter((x) => x.group === g.label))] })).filter((g) => g.notes.length);
+    const loose = customs.filter((x) => !x.group || pick.scaOnly);
+    if (loose.length) groups.push({ label: 'Your notes', notes: loose });
     box.innerHTML = `<div class="groups" style="--cat:${c.color}">${groups.map((g) => `<div class="group"><p class="group-label">${esc(g.label)}</p><div class="notes-grid">${g.notes.map(noteChip).join('')}</div></div>`).join('')}</div>`;
   };
   const renderSelected = () => {
@@ -227,11 +238,16 @@ export function edit(el, id, params = {}) {
     const p = e.target.dataset.pick;
     if (p === 'q') { pick.q = e.target.value; renderPicker(); }
     if (p === 'sca') { pick.scaOnly = e.target.checked; renderPicker(); }
+    if (e.target.dataset.custom === 'cat') el.querySelector('[data-custom=group]').innerHTML = groupOptions(e.target.value);
   });
   el.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const a = b.dataset.act;
-    if (a === 'cat') { pick.cat = pick.cat === b.dataset.cat ? '' : b.dataset.cat; pick.q = ''; el.querySelector('[data-pick=q]').value = ''; renderCats(); renderPicker(); }
+    if (a === 'cat') {
+      pick.cat = pick.cat === b.dataset.cat ? '' : b.dataset.cat; pick.q = ''; el.querySelector('[data-pick=q]').value = ''; renderCats(); renderPicker();
+      // a note you add while browsing a family goes to that family unless you pick another
+      if (pick.cat && !el.querySelector('[data-custom=label]').value.trim()) setCustomCat(pick.cat);
+    }
     if (a === 'note') {
       const nid = b.dataset.id;
       if (isOn(nid)) d.notes = d.notes.filter((n) => n.id !== nid); else d.notes.push({ id: nid, intensity: 2, phases: [] });
@@ -242,13 +258,19 @@ export function edit(el, id, params = {}) {
     if (a === 'add-custom') {
       const label = el.querySelector('[data-custom=label]').value.trim();
       const cat = el.querySelector('[data-custom=cat]').value;
+      const group = el.querySelector('[data-custom=group]').value;
       if (!label) return toast('Type the descriptor first');
       const existing = [...NOTES.values(), ...db.customNotes].find((n) => n.label.toLowerCase() === label.toLowerCase());
       const nid = existing ? existing.id : `c-${uid()}`;
-      if (!existing) upsert('customNotes', { id: nid, label, cat });
+      const where = [CAT[cat]?.label, group].filter(Boolean).join(', ');
+      let msg = `${label} saved to your descriptors, in ${where}`;
+      if (!existing) upsert('customNotes', { id: nid, label, cat, group });
+      else if (db.customNotes.includes(existing) && (existing.cat !== cat || groupOf(existing) !== group)) {
+        upsert('customNotes', { ...existing, cat, group }); msg = `${existing.label} moved to ${where}`; // one of yours, filed elsewhere
+      } else msg = `${existing.label} added`;
       if (!isOn(nid)) d.notes.push({ id: nid, intensity: 2, phases: [] });
       el.querySelector('[data-custom=label]').value = '';
-      renderSelected(); renderPicker(); toast(existing ? `${existing.label} added` : `${label} saved to your descriptors`);
+      renderSelected(); renderPicker(); toast(msg);
     }
     if (a === 'save') {
       const out = clone(d);

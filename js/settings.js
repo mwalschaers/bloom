@@ -1,13 +1,13 @@
 // Settings: backups, install help, your own descriptors.
-import { db, importJSON, remove, isMemoryOnly, requestPersistence, setSetting } from './store.js';
+import { db, importJSON, remove, upsert, isMemoryOnly, requestPersistence, setSetting } from './store.js';
 import { esc, topbar, toast, hooks, scale } from './ui.js';
-import { CAT } from './lexicon.js';
+import { CAT, CATEGORIES, groupOf } from './lexicon.js';
 import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
 import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.22.1';
+export const VERSION = '1.23.0';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length], ...(db.roasts?.length ? [['roasts', db.roasts.length]] : [])];
@@ -47,7 +47,8 @@ export function view(el) {
     ${window.bloomHasExamples?.() ? '<p>Example coffees, recipes, waters and tastings are loaded. Remove them when you have your own.</p><div class="actions-row"><button type="button" class="btn" data-act="remove-examples">Remove example data</button></div>' : '<p class="hint">Load a few example coffees, recipes and tastings to see how the charts work. You can remove them in one tap.</p><div class="actions-row"><button type="button" class="btn" data-act="load-examples">Load example data</button></div>'}
 
     <h2>Your descriptors</h2>
-    ${db.customNotes.length ? `<ul class="rows compact">${db.customNotes.map((n) => `<li><div class="row"><div class="row-main"><span class="row-title">${famIcon(n.cat, 'fi sm')} ${esc(n.label)}</span><span class="row-sub">${esc(CAT[n.cat]?.label || '')}</span></div><button type="button" class="icon-btn" data-act="del-note" data-id="${esc(n.id)}" aria-label="Delete ${esc(n.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></li>`).join('')}</ul>` : '<p class="hint">Descriptors you add while tasting show up here.</p>'}
+    ${db.customNotes.length ? '<p class="hint">Choose where each one belongs. Its group places it in the flavour picker and on the radar.</p>' : ''}
+    ${db.customNotes.length ? `<ul class="rows compact">${db.customNotes.map((n) => `<li><div class="row"><div class="row-main"><span class="row-title">${famIcon(n.cat, 'fi sm')} ${esc(n.label)}</span><span class="row-sub">${esc([CAT[n.cat]?.label, groupOf(n)].filter(Boolean).join(', '))}</span></div><select class="note-group" data-note-group="${esc(n.id)}" aria-label="Family and group for ${esc(n.label)}">${CATEGORIES.map((c) => `<optgroup label="${esc(c.label)}"><option value="${c.id}|" ${n.cat === c.id && !groupOf(n) ? 'selected' : ''}>${esc(c.label)} in general</option>${c.groups.map((g) => `<option value="${c.id}|${esc(g.label)}" ${n.cat === c.id && groupOf(n) === g.label ? 'selected' : ''}>${esc(g.label)}</option>`).join('')}</optgroup>`).join('')}</select><button type="button" class="icon-btn" data-act="del-note" data-id="${esc(n.id)}" aria-label="Delete ${esc(n.label)}"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div></li>`).join('')}</ul>` : '<p class="hint">Descriptors you add while tasting show up here.</p>'}
 
     <h2>About</h2>
     ${emblem()}
@@ -80,6 +81,14 @@ export function view(el) {
   requestPersistence().then((ok) => { const p = el.querySelector('[data-live=persist]'); if (p) p.textContent = ok ? 'The browser has agreed to keep this data even when the phone is short of space.' : 'Tip: installing the app makes it much less likely that the browser clears its data.'; });
   const file = el.querySelector('[data-file]');
   el.addEventListener('change', (e) => {
+    const nid = e.target.dataset.noteGroup;
+    if (nid) {
+      const n = db.customNotes.find((x) => x.id === nid); if (!n) return;
+      const [cat, group] = e.target.value.split('|');
+      upsert('customNotes', { ...n, cat, group });
+      toast(`${n.label}: ${[CAT[cat]?.label, group].filter(Boolean).join(', ')}`);
+      hooks.rerender(); return;
+    }
     if (e.target.dataset.act !== 'roasting') return;
     setSetting('roasting', e.target.checked);
     toast(e.target.checked ? 'The Roasts tab is on' : 'The Roasts tab is off; your roasts stay saved');
