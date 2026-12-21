@@ -18,6 +18,9 @@ import { db, onChange } from './store.js';
 const ID = '([\\w-]+)';
 const routes = [
   [/^\/brew$/, (el) => brew.list(el), 'brew', true],
+  [/^\/brew\/try$/, (el) => brew.tryBrew(el), 'brew'],
+  [/^\/brew\/try\/brew$/, (el) => brew.tryTimer(el), 'brew', false, true],
+  [/^\/brew\/try\/done$/, (el, m, q) => brew.tryDone(el, q), 'brew'],
   [/^\/brew\/new$/, (el, m, q) => brew.edit(el, null, q), 'brew'],
   [new RegExp(`^/brew/${ID}$`), (el, m) => brew.detail(el, m[1]), 'brew'],
   [new RegExp(`^/brew/${ID}/edit$`), (el, m) => brew.edit(el, m[1]), 'brew'],

@@ -9,7 +9,7 @@ const ratioTxt = (r) => (r ? `1:${trim0(r, 2)}` : '–');
 
 export function list(el) {
   const rs = [...db.recipes].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
-  el.innerHTML = `${topbar('Recipes', { actions: `<a class="btn primary" href="#/brew/new">New recipe</a>` })}
+  el.innerHTML = `${topbar('Recipes', { actions: `<a class="btn ${rs.length ? 'primary' : ''}" href="#/brew/new">New recipe</a>` })}
   ${rs.length ? `<ul class="rows">${rs.map((r) => {
     const w = recipeWater(r);
     const n = tastingsFor('recipeId', r.id).length;
@@ -18,7 +18,53 @@ export function list(el) {
       <span class="row-meta"><span>${esc(r.method)}</span><span>${num(r.dose, 1)} g</span><span>${ratioTxt(r.ratio)}</span><span>${num(w)} g</span>${r.temp ? `<span>${r.temp} °C</span>` : ''}</span>
       ${r.beanId || r.parentId || n ? `<span class="row-sub">${[r.beanId && esc(beanShort(r.beanId)), r.parentId && `variant of ${esc(get('recipes', r.parentId)?.name || 'a recipe')}`, n && `${n} tasting${n > 1 ? 's' : ''}`].filter(Boolean).join(', ')}</span>` : ''}</div>
       <div class="row-side">${pourChart(r.pours, { total: w })}</div></a></li>`;
-  }).join('')}</ul>` : empty('Recipes hold your dose, ratio, temperature, grind and pour schedule. Make one, brew with the timer, then log how it tasted.', '<a class="btn primary" href="#/brew/new">New recipe</a>')}`;
+  }).join('')}</ul>` : empty('Brew a cup first, set things up later. This V60 recipe is ready to go, and the timer tells you when and how much to pour.', '<a class="btn primary big" href="#/brew/try">Try a V60 brew</a>')}
+  ${rs.length ? '' : `<div class="empty second"><p>No coffee at hand? Look around with a few example coffees, recipes and tastings. You can remove them in Settings.</p><button type="button" class="btn" data-act="load-examples">Load example data</button></div>`}`;
+}
+
+// ---------------- A first brew, before anything is set up ----------------
+// The recipe lives only on these screens until you choose to keep it.
+const starter = () => ({ ...newRecipe(), name: 'First V60', grind: 'Medium-fine' });
+let kept = ''; // the recipe saved from this try, so going back and choosing again doesn't make a second one
+
+export function tryBrew(el) {
+  const r = starter(), W = recipeWater(r);
+  el.innerHTML = `${topbar('Try a V60 brew', { back: '#/brew' })}
+  <div class="pad">
+    ${readout([[trim0(r.dose, 1), 'g coffee'], [num(W), 'g water'], [r.temp, '°C'], [mmss(r.targetTime), 'brew time']])}
+    <ol class="steps">
+      <li>Grind ${trim0(r.dose, 1)} g of coffee medium-fine, about as coarse as table salt.</li>
+      <li>Heat the water to ${r.temp} °C. No thermometer? Let it boil, then wait about a minute.</li>
+      <li>Rinse the filter, add the coffee, put the V60 on your scale and set it to zero.</li>
+    </ol>
+    <div class="actions-row"><a class="btn primary big" href="#/brew/try/brew">Start brewing</a></div>
+    <p class="hint">Nothing is saved unless you choose to keep it afterwards.</p>
+    <h2>Pours</h2>
+    ${poursTable(r.pours)}${pourChart(r.pours, { w: 360, h: 150, total: W, end: r.targetTime, axes: true })}
+  </div>`;
+}
+
+export function tryTimer(el) {
+  kept = '';
+  return runTimer(el, starter(), { back: '#/brew/try', finish: (s) => `#/brew/try/done${s ? `?time=${s}` : ''}` });
+}
+
+export function tryDone(el, q = {}) {
+  const time = parseInt(q.time, 10) || 0;
+  el.innerHTML = `${topbar('How was it?', { back: '#/brew' })}
+  <div class="pad">
+    <p class="lede">${time ? `Your brew took ${mmss(time)}.` : 'Enjoy your cup.'}</p>
+    <p>Log how it tasted and Considra can suggest what to change next time. Or keep the recipe and come back to it later.</p>
+    <div class="actions-row"><button type="button" class="btn primary big" data-act="try-taste">Log how it tasted</button><button type="button" class="btn big" data-act="try-keep">Keep the recipe</button></div>
+    <p class="hint">Both save “First V60” to your recipes. You can change anything in it.</p>
+    <p><a href="#/brew">Leave without saving</a></p>
+  </div>`;
+  const keep = () => { if (!get('recipes', kept)) kept = upsert('recipes', starter()).id; return kept; };
+  el.addEventListener('click', (e) => {
+    const a = e.target.closest('[data-act]')?.dataset.act;
+    if (a === 'try-taste') go(`#/taste/new?recipe=${keep()}${time ? `&time=${time}` : ''}`);
+    if (a === 'try-keep') { const id = keep(); toast('Recipe saved'); go(`#/brew/${id}`); }
+  });
 }
 
 export function detail(el, id) {
@@ -187,13 +233,17 @@ function generate(d, g) {
 export function timer(el, id) {
   const r = get('recipes', id);
   if (!r) return notFound(el);
+  return runTimer(el, r, { back: `#/brew/${r.id}`, finish: (s) => `#/taste/new?recipe=${r.id}${s ? `&time=${s}` : ''}` });
+}
+
+function runTimer(el, r, { back, finish }) {
   const pours = [...(r.pours || [])].sort((a, b) => a.t - b.t);
   const W = recipeWater(r);
   const end = Math.max(r.targetTime || 0, (pours.at(-1)?.t || 0) + 30);
   let running = false, t0 = 0, acc = 0, raf = 0, lastIdx = -2, wake = null;
 
   el.classList.add('timer-screen');
-  el.innerHTML = `${topbar(r.name || r.method, { back: `#/brew/${r.id}` })}
+  el.innerHTML = `${topbar(r.name || r.method, { back })}
   <div class="timer">
     <div class="t-elapsed" data-live="elapsed">0:00</div>
     <div class="t-now"><span data-live="verb">Get ready</span><b data-live="target">${pours[0] ? `${num(pours[0].to)} g` : ''}</b></div>
@@ -243,7 +293,7 @@ export function timer(el, id) {
       else { t0 = performance.now(); running = true; btn.textContent = 'Pause'; lock(); if (lastIdx === -2) lastIdx = -1; draw(); }
     }
     if (a === 'reset') { running = false; acc = 0; lastIdx = -2; cancelAnimationFrame(raf); btn.textContent = 'Start'; unlock(); draw(); }
-    if (a === 'finish') { const s = Math.round(elapsed()); running = false; cancelAnimationFrame(raf); unlock(); go(`#/taste/new?recipe=${r.id}${s ? `&time=${s}` : ''}`); }
+    if (a === 'finish') { const s = Math.round(elapsed()); running = false; cancelAnimationFrame(raf); unlock(); go(finish(s)); }
   });
   draw();
   return () => { running = false; cancelAnimationFrame(raf); unlock(); document.removeEventListener('visibilitychange', onVis); };

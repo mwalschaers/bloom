@@ -21,7 +21,7 @@ Change the files, then bump `VERSION` in `sw.js`. Installed copies show an "Upda
 
 | File | What it does |
 | --- | --- |
-| `js/brew.js` | Recipes, live scaling, pour-schedule generator (even pours, 4:6), brew timer with vibration and wake lock |
+| `js/brew.js` | Recipes, live scaling, pour-schedule generator (even pours, 4:6), brew timer with vibration and wake lock; “Try a V60 brew” on the empty Recipes screen, a ready-made brew that saves nothing unless you keep it |
 | `js/water.js`, `js/chem.js` | Water from target GH/KH (solver) or from your own salts and concentrates; base water from a label or from GH/KH (TH/TAC); units ppm CaCO₃, °f, °dH; a city’s tap water as a starting water, found by a search, with its source and year; a Safe water page on food-grade salts and storing low-mineral water |
 | `js/radar.js` | Flavour radar on the tasting page: strength per flavour direction (0–5, from note intensities), zero on an inner ring, the coffee's average dashed |
 | `js/tap.js` | Tap water of 137 cities (Europe, North America, Australia and New Zealand; 87 in France, 4 in Belgium), each with its water company or health authority, year and link; ids are stored in waters, so never rename one |
