@@ -1,5 +1,5 @@
 // Domain helpers shared across screens.
-import { db, get } from './store.js';
+import { db, get, onChange } from './store.js';
 import { cvaScore } from './lexicon.js';
 import { compose } from './chem.js';
 import { daysBetween } from './ui.js';
@@ -47,6 +47,21 @@ export const cupCoffee = (t) => beanShort(t?.beanId) || (t?.cafe?.coffee || '');
 export const cupCoffeeFull = (t) => beanName(t?.beanId) || (t?.cafe ? [t.cafe.roaster, t.cafe.coffee].filter(Boolean).join(' – ') : '');
 // A label for charts and lists: the coffee, else the café
 export const cupLabel = (t) => cupCoffeeFull(t) || (t?.cafe ? `A cup at ${t.cafe.name || 'a café'}` : '');
+// Words you typed yourself, which a translation of the app must leave alone. Built again whenever something is saved.
+let words = null;
+onChange(() => { words = null; });
+export function ownWords() {
+  if (words) return words;
+  words = new Set();
+  const add = (...xs) => xs.forEach((x) => { const v = typeof x === 'string' ? x.trim() : ''; if (v) words.add(v); });
+  db.beans.forEach((b) => add(b.name, b.roaster, beanLabel(b), b.region, b.producer, b.variety, b.roasterNotes, b.notes));
+  db.recipes.forEach((r) => add(r.name === r.method ? '' : r.name, r.grinder, r.filter, r.notes));
+  db.waters.forEach((w) => add(w.name));
+  db.customNotes.forEach((n) => add(n.label));
+  db.tastings.forEach((t) => add(t.comment, t.cooling, t.cafe?.name, t.cafe?.city, t.cafe?.coffee, t.cafe?.roaster));
+  (db.roasts || []).forEach((r) => add(r.name, r.region, r.producer, r.variety, r.notes));
+  return words;
+}
 export const waterName = (id) => { const w = get('waters', id); return w ? w.name || 'Water' : ''; };
 
 export function tastingScore(t) { return cvaScore(t?.scores); }

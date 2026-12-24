@@ -53,7 +53,7 @@ export function detail(el, id) {
   const ts = bean ? tastingsFor('beanId', bean.id) : [];
   const sc = avg(ts.map(tastingScore).filter((x) => x != null));
   const at = (t, temp) => [t != null ? mmss(t) : '', temp != null ? `${trim0(temp, 1)} °C` : ''].filter(Boolean).join(' at ');
-  const fact = (k, v) => (v ? `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>` : '');
+  const fact = (k, v, ctx = '') => (v ? `<div><dt>${k}</dt><dd${ctx ? ` data-ctx="${ctx}"` : ''}>${esc(v)}</dd></div>` : '');
   const steps = [...(r.steps || [])].sort((a, b) => a.t - b.t);
   el.innerHTML = `${topbar(roastName(r), { back: '#/roasts', actions: `<a class="btn" href="#/roasts/${r.id}/edit">Edit</a>` })}
   <div class="pad">
@@ -73,7 +73,7 @@ export function detail(el, id) {
     ${steps.length ? `<h3 class="sub-h">Set temperature</h3><div class="table-wrap"><table class="pours"><thead><tr><th>Time</th><th>Set to</th><th><span class="sr-only">Note</span></th></tr></thead><tbody>${steps.map((s) => `<tr><td>${mmss(s.t)}</td><td><b>${trim0(s.set, 1)}</b> °C</td><td>${esc(s.note || '')}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <h2>Green coffee</h2>
     <dl class="facts">
-      ${fact('Origin', [r.origin, r.region].filter(Boolean).join(', '))}${fact('Farm or producer', r.producer)}${fact('Variety', r.variety)}${fact('Process', r.process)}
+      ${fact('Origin', [r.origin, r.region].filter(Boolean).join(', '))}${fact('Farm or producer', r.producer)}${fact('Variety', r.variety)}${fact('Process', r.process, 'process')}
       ${fact('Altitude', r.altitude ? `${num(r.altitude)} m` : '')}${fact('Screen size', r.screen)}${fact('Density', r.density ? `${num(r.density)} g/L` : '')}
     </dl>
     ${r.notes ? `<p class="notes">${esc(r.notes)}</p>` : ''}
@@ -98,7 +98,7 @@ function phaseBar(st) {
   const name = (a, b) => ({ 'start-yellow': 'Drying', 'yellow-fc': 'Maillard', 'fc-end': 'Development', 'start-fc': 'Before first crack', 'yellow-end': 'After yellowing' }[`${a}-${b}`]);
   const segs = cuts.slice(1).map(([t, k], i) => ({ name: name(cuts[i][1], k), d: t - cuts[i][0], cls: `ph-${k}` }));
   return `<section class="phases" aria-label="Roast phases"><div class="phase-bar">${segs.map((s) => `<span class="${s.cls}" style="flex-grow:${s.d}"></span>`).join('')}</div>
-    <ul class="phase-key">${segs.map((s) => `<li><i class="key ${s.cls}"></i><span>${s.name}</span><b>${mmss(s.d)}</b><span>${trim0((100 * s.d) / end, 0)} %</span></li>`).join('')}</ul></section>`;
+    <ul class="phase-key" data-ctx="phase">${segs.map((s) => `<li><i class="key ${s.cls}"></i><span>${s.name}</span><b>${mmss(s.d)}</b><span>${trim0((100 * s.d) / end, 0)} %</span></li>`).join('')}</ul></section>`;
 }
 
 // The bean temperatures you noted, against time, with the set temperature as steps
@@ -161,7 +161,7 @@ export function edit(el, id, q = {}) {
       <h2 class="form-h">Green coffee</h2>
       <div class="grid2">${field('Coffee', input('name', d.name, { placeholder: 'e.g. Ethiopia Guji' }))}${field('Country', input('origin', d.origin, { list: 'dl-countries' }))}</div>
       <div class="grid2">${field('Region', input('region', d.region))}${field('Farm or producer group', input('producer', d.producer))}</div>
-      <div class="grid2">${field('Variety', input('variety', d.variety, { list: 'dl-varieties' }))}${field('Process', select('process', d.process, [['', '–'], ...PROCESSES.map((p) => [p, p])]))}</div>
+      <div class="grid2">${field('Variety', input('variety', d.variety, { list: 'dl-varieties' }))}${field('Process', `<span data-ctx="process">${select('process', d.process, [['', '–'], ...PROCESSES.map((p) => [p, p])])}</span>`)}</div>
       <div class="grid3">${field('Altitude', input('altitude', d.altitude, { type: 'number', unit: 'm' }))}${field('Screen size', input('screen', d.screen, { placeholder: '17/18' }))}${field('Density', input('density', d.density, { type: 'number', unit: 'g/L' }))}</div>
       <h2 class="form-h">Batch</h2>
       <div class="grid2">${field('Batch', input('batch', d.batch, { type: 'number' }))}${field('Roast date', input('date', d.date, { type: 'date' }))}</div>
@@ -260,7 +260,7 @@ function openTimer(d, onClose) {
     const next = EVENTS.find(([k]) => d[k] == null);
     dlg.innerHTML = `<div class="rt-top"><h2 id="rt-h">Roast timer</h2><button type="button" class="btn" data-rt="close">${dropped ? 'Done' : 'Close'}</button></div>
       <div class="rt-time" data-live="rt-time">${mmss(now)}</div>
-      <p class="rt-phase" data-live="rt-phase">${phaseText(st, started, dropped, d)}</p>
+      <p class="rt-phase" data-live="rt-phase" data-ctx="phase">${phaseText(st, started, dropped, d)}</p>
       <div class="rt-big">${!started ? '<button type="button" class="btn primary huge" data-rt="charge">Charge</button>'
         : !dropped ? EVENTS.map(([k, label]) => `<button type="button" class="btn huge ${next && next[0] === k ? 'primary' : ''}" data-rt="${k}" ${d[k] != null ? 'disabled' : ''}>${label}</button>`).join('') : ''}</div>
       ${started && !dropped ? '<div class="actions-row"><button type="button" class="btn" data-rt="set">Set temperature changed</button><button type="button" class="btn" data-rt="undo">Undo</button></div>' : ''}

@@ -1,5 +1,5 @@
 // Tasting log: list, the tasting form (flavour picker, structure, extraction feel, CVA scores) and the tasting page.
-import { db, get, upsert, remove, uid } from './store.js';
+import { db, get, upsert, remove, uid, setSetting } from './store.js';
 import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout, empty, toast, go, bindDraft, clone, fmtDate, nowLocal, chips, scale } from './ui.js';
 import { CATEGORIES, CAT, NOTES, CVA, CVA_WORDS, INTENSITY, ACIDITY_KIND, ACIDITY_FEEL, MOUTHFEEL, FINISH, FINISH_LENGTH, PHASES, cvaScore, noteInfo, searchNotes, slug, groupOf } from './lexicon.js';
 import { CAFE_METHODS, beanLabel, beanName, beanShort, recipeName, waterName, recipeWater, extractionYield, tastingScore, tastingOverall, suggestions, variantOf, restFor, restInfo, cafeLabel, cupCoffee, cupCoffeeFull } from './model.js';
@@ -9,6 +9,7 @@ import { notFound } from './brew.js';
 import { waterAdvice } from './water.js';
 import { famIcon, flavourRing, cupFamilies } from './glyphs.js';
 import { cupAxes, meanAxes, flavourRadar } from './radar.js';
+import { noteCounts } from './analysis.js';
 
 const EXT_LABELS = ['Sour, thin', 'A bit sour', 'Balanced', 'A bit bitter', 'Bitter, drying'];
 const STR_LABELS = ['Watery', 'A bit weak', 'Right', 'A bit strong', 'Heavy'];
@@ -56,12 +57,22 @@ function prefill(t, force = false) {
   if (!t.waterId && r.waterId) t.waterId = r.waterId;
 }
 
+// Quick notes to tap: the ones you use most, topped up with notes many coffees have
+const COMMON = ['jasmine', 'bergamot', 'lemon', 'orange', 'peach', 'blackcurrant', 'strawberry', 'apple', 'black-tea', 'honey', 'caramelized', 'milk-chocolate', 'hazelnut'];
+export const quickNotes = (n = 12) => [...new Set([...noteCounts(db.tastings.filter((t) => !t.example)).map((e) => e.id), ...COMMON])].filter((id) => NOTES.has(id) || db.customNotes.some((c) => c.id === id)).slice(0, n);
+// Which form a new tasting opens with: the one used last; to begin with, quick for a first tasting
+const logMode = () => db.settings.logMode || (db.tastings.some((t) => !t.example) ? 'full' : 'quick');
+
 export function edit(el, id, params = {}) {
   const orig = id ? get('tastings', id) : null;
   if (id && !orig) return notFound(el);
   const d = orig ? clone(orig) : blank(params);
   d.brew ||= {}; d.scores ||= {}; d.intensity ||= {}; d.notes ||= [];
   d.where = d.cafe ? 'cafe' : 'home';
+  d.mode = orig ? 'full' : logMode(); // an existing tasting always opens in full
+  const quickIds = quickNotes();
+  // the last cup brewed at home, for one tap instead of two menus
+  const prev = orig || params.bean || params.recipe || params.at ? null : [...db.tastings].filter((t) => !t.cafe && (get('beans', t.beanId) || get('recipes', t.recipeId))).sort((a, b) => (b.date || '').localeCompare(a.date || ''))[0];
   let stash = d.cafe || null; // café details survive a switch to home and back
   const pick = { cat: '', q: '', scaOnly: false };
 
@@ -72,24 +83,27 @@ export function edit(el, id, params = {}) {
   const waters = [['', 'None'], ...db.waters.map((w) => [w.id, w.name || 'Water'])];
 
   el.innerHTML = `${topbar(orig ? 'Edit tasting' : 'New tasting', { back: orig ? `#/taste/${orig.id}` : '#/taste', actions: '<button type="button" class="btn primary" data-act="save">Save</button>' })}
-  <form class="pad form" onsubmit="return false">
+  <form class="pad form${d.mode === 'quick' ? ' quick' : ''}" onsubmit="return false">
+    ${orig ? '' : `<div class="mode">${scale('mode', d.mode, ['quick', 'full'], { labels: ['Quick', 'Full form'], required: true, label: 'How much to note' })}<p class="hint quick-only">A few flavours, a score and a line. You can add the rest later.</p></div>`}
     <section class="block">
       <h2>The cup</h2>
       <div class="struct"><div class="struct-head"><span>Where</span></div>${scale('where', d.where, ['home', 'cafe'], { labels: ['Brewed at home', 'At a café'], required: true, label: 'Where you had this cup' })}</div>
-      ${field('When', input('date', d.date, { type: 'datetime-local' }))}
+ ${prev ? `<p class="same quick-only" data-live="same"><button type="button" class="btn" data-act="same">Same as last time</button> <span class="hint" translate="no">${esc([beanShort(prev.beanId), recipeName(prev.recipeId)].filter(Boolean).join(', '))}</span></p>` : ''}
+      <div class="full-only">${field('When', input('date', d.date, { type: 'datetime-local' }))}</div>
       <div data-live="where"></div>
-      <details class="tool" ${orig || d.recipeId ? 'open' : ''}><summary data-live="brew-sum">Brew details and measurements</summary><div data-live="brew"></div></details>
+      <details class="tool full-only" ${orig || d.recipeId ? 'open' : ''}><summary data-live="brew-sum">Brew details and measurements</summary><div data-live="brew"></div></details>
     </section>
 
     <section class="block">
       <h2>Flavour</h2>
-      <p class="hint">Start from the SCA wheel families, then go as fine as you like. Tap a note to add it. Mark how strong it was and when you noticed it.</p>
+      <p class="hint full-only">Start from the SCA wheel families, then go as fine as you like. Tap a note to add it. Mark how strong it was and when you noticed it.</p>
       <div class="search"><input type="search" data-pick="q" placeholder="Search: lychee, bergamot, cacao nib…" aria-label="Search flavours" autocomplete="off"></div>
-      <label class="switch"><input type="checkbox" data-pick="sca"> <span>SCA wheel descriptors only</span></label>
-      <div class="cats" data-live="cats"></div>
+      <div class="notes-grid quick-only" data-live="quick"></div>
+      <label class="switch full-only"><input type="checkbox" data-pick="sca"> <span>SCA wheel descriptors only</span></label>
+      <div class="cats full-only" data-live="cats"></div>
       <div data-live="picker"></div>
       <div data-live="selected"></div>
-      <details class="tool"><summary>Add a descriptor of your own</summary>
+      <details class="tool full-only"><summary>Add a descriptor of your own</summary>
         ${field('Descriptor', '<input type="text" data-custom="label" placeholder="e.g. White peach">')}
         <div class="grid2">${field('Family', `<select data-custom="cat">${CATEGORIES.map((c) => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>`)}${field('Group', `<select data-custom="group">${groupOptions(CATEGORIES[0].id)}</select>`)}</div>
         <p class="hint">The group places it next to similar notes and on the right axis of the radar.</p>
@@ -97,7 +111,7 @@ export function edit(el, id, params = {}) {
       </details>
     </section>
 
-    <section class="block">
+    <section class="block full-only">
       <h2>Structure</h2>
       ${INTENSITY.map(([k, label]) => `<div class="struct"><div class="struct-head"><span>${label}</span><span class="muted">0 none, 5 very high</span></div>${scale(`intensity.${k}`, d.intensity[k], [0, 1, 2, 3, 4, 5], { cls: 'meter', label: `${label}, 0 to 5` })}
         ${k === 'acidity' ? `<p class="sublabel">Kind</p>${chips('acidityKind', d.acidityKind, ACIDITY_KIND, 'Kind of acidity')}<p class="sublabel">Character</p>${chips('acidityFeel', d.acidityFeel, ACIDITY_FEEL, 'Character of the acidity')}` : ''}
@@ -106,23 +120,24 @@ export function edit(el, id, params = {}) {
     </section>
 
     <section class="block">
-      <h2>Extraction and strength</h2>
+      <h2 class="full-only">Extraction and strength</h2><h2 class="quick-only">Balance</h2>
       <p class="hint" data-live="ext-hint">How the cup felt. The app turns this into a suggestion for your next brew.</p>
-      <div class="struct"><div class="struct-head"><span>Extraction</span></div>${scale('extraction', d.extraction, [-2, -1, 0, 1, 2], { labels: EXT_LABELS, cls: 'words', label: 'Extraction' })}</div>
-      <div class="struct"><div class="struct-head"><span>Strength</span></div>${scale('strength', d.strength, [-2, -1, 0, 1, 2], { labels: STR_LABELS, cls: 'words', label: 'Strength' })}</div>
+      <div class="struct"><div class="struct-head full-only"><span>Extraction</span></div>${scale('extraction', d.extraction, [-2, -1, 0, 1, 2], { labels: EXT_LABELS, cls: 'words', label: 'Extraction' })}</div>
+      <div class="struct full-only"><div class="struct-head"><span>Strength</span></div>${scale('strength', d.strength, [-2, -1, 0, 1, 2], { labels: STR_LABELS, cls: 'words', label: 'Strength' })}</div>
     </section>
 
     <section class="block">
-      <h2>Scores</h2>
-      <p class="hint">SCA Coffee Value Assessment scale: 1 extremely low, 5 neither high nor low, 9 extremely high. Score all eight to get a cupping score, or just Overall.</p>
-      ${CVA.map(([k, label]) => `<div class="struct"><div class="struct-head"><span>${label}</span><span class="muted" data-word="${k}">${esc(CVA_WORDS[d.scores[k]] || '')}</span></div>${scale(`scores.${k}`, d.scores[k], [1, 2, 3, 4, 5, 6, 7, 8, 9], { cls: 'nine meter', label: `${label}, 1 to 9` })}</div>`).join('')}
-      <div class="score-live" data-live="score"></div>
+      <h2><span class="full-only">Scores</span><span class="quick-only">Score</span></h2>
+      <p class="hint full-only">SCA Coffee Value Assessment scale: 1 extremely low, 5 neither high nor low, 9 extremely high. Score all eight to get a cupping score, or just Overall.</p>
+      ${CVA.map(([k, label]) => `<div class="struct${k === 'overall' ? '' : ' full-only'}"><div class="struct-head"><span>${label}</span><span class="muted" data-word="${k}">${esc(CVA_WORDS[d.scores[k]] || '')}</span></div>${scale(`scores.${k}`, d.scores[k], [1, 2, 3, 4, 5, 6, 7, 8, 9], { cls: 'nine meter', label: `${label}, 1 to 9` })}</div>`).join('')}
+      <div class="score-live full-only" data-live="score"></div>
     </section>
 
     <section class="block">
       <h2>Notes</h2>
-      ${field('As it cooled', textarea('cooling', d.cooling, 'How the cup changed from hot to cool'))}
+      <div class="full-only">${field('As it cooled', textarea('cooling', d.cooling, 'How the cup changed from hot to cool'))}</div>
       ${field('Comments', textarea('comment', d.comment, 'Anything else'))}
+      <div class="actions-row quick-only"><button type="button" class="btn primary big" data-act="save">Save</button></div>
     </section>
   </form>`;
 
@@ -176,6 +191,11 @@ export function edit(el, id, params = {}) {
     s.value = cat; el.querySelector('[data-custom=group]').innerHTML = groupOptions(cat);
   };
   const noteChip = (n) => `<button type="button" class="note ${isOn(n.id) ? 'on' : ''} ${n.sca ? 'sca' : ''}" data-act="note" data-id="${esc(n.id)}" aria-pressed="${isOn(n.id)}">${esc(n.label)}</button>`;
+  const renderQuick = () => {
+    // chosen notes stay in the row, so a tap can take them away again
+    const ids = [...new Set([...quickIds, ...d.notes.map((n) => n.id)])];
+    el.querySelector('[data-live=quick]').innerHTML = ids.map((i) => noteInfo(i, db.customNotes)).map(noteChip).join('');
+  };
   const renderPicker = () => {
     const box = el.querySelector('[data-live=picker]');
     if (pick.q) {
@@ -194,6 +214,7 @@ export function edit(el, id, params = {}) {
     box.innerHTML = `<div class="groups" style="--cat:${c.color}">${groups.map((g) => `<div class="group"><p class="group-label">${esc(g.label)}</p><div class="notes-grid">${g.notes.map(noteChip).join('')}</div></div>`).join('')}</div>`;
   };
   const renderSelected = () => {
+    renderQuick();
     const box = el.querySelector('[data-live=selected]');
     if (!d.notes.length) { box.innerHTML = ''; return; }
     box.innerHTML = `<h3 class="sel-title">In this cup (${d.notes.length})</h3><ul class="selected">${d.notes.map((n, i) => {
@@ -217,6 +238,12 @@ export function edit(el, id, params = {}) {
   el.querySelector('form').insertAdjacentHTML('beforeend', `<datalist id="dl-cafes">${opts(uniq(cafeCups.map((t) => t.cafe.name)))}</datalist><datalist id="dl-cities">${opts(uniq(cafeCups.map((t) => t.cafe.city)))}</datalist>${datalists([...db.beans, ...cafeCups.map((t) => ({ roaster: t.cafe.roaster }))])}`);
 
   bindDraft(el, d, (k) => {
+    if (k === 'mode') {
+      // what you typed stays; only what is shown changes
+      el.querySelector('form').classList.toggle('quick', d.mode === 'quick');
+      setSetting('logMode', d.mode);
+      if (d.mode === 'quick') { pick.cat = ''; renderCats(); renderPicker(); }
+    }
     if (k === 'where') {
       if (d.where === 'cafe') d.cafe = stash || { name: '', city: '', coffee: '', roaster: '', method: '' };
       else { stash = d.cafe || stash; d.cafe = null; }
@@ -254,6 +281,13 @@ export function edit(el, id, params = {}) {
       b.classList.toggle('on', isOn(nid)); b.setAttribute('aria-pressed', isOn(nid));
       renderSelected();
     }
+    if (a === 'same' && prev) {
+      if (d.where === 'cafe') { stash = d.cafe; d.cafe = null; d.where = 'home'; el.querySelectorAll('[data-bind=where]').forEach((s) => { const on = s.dataset.val === 'home'; s.classList.toggle('on', on); s.setAttribute('aria-checked', on); }); }
+      d.beanId = get('beans', prev.beanId) ? prev.beanId : ''; d.recipeId = get('recipes', prev.recipeId) ? prev.recipeId : ''; d.waterId = get('waters', prev.waterId) ? prev.waterId : '';
+      prefill(d, true); renderWhere(); renderBrew();
+      el.querySelector('[data-live=same]').hidden = true;
+      toast('Coffee and recipe filled in');
+    }
     if (a === 'unnote') { d.notes = d.notes.filter((n) => n.id !== b.dataset.id); renderSelected(); renderPicker(); }
     if (a === 'add-custom') {
       const label = el.querySelector('[data-custom=label]').value.trim();
@@ -274,7 +308,7 @@ export function edit(el, id, params = {}) {
     }
     if (a === 'save') {
       const out = clone(d);
-      delete out.where;
+      delete out.where; delete out.mode;
       if (out.cafe) {
         for (const k of ['name', 'city', 'coffee', 'roaster', 'method']) out.cafe[k] = String(out.cafe[k] ?? '').trim();
         if (!out.cafe.name) { toast('Add the name of the café'); el.querySelector('[data-bind="cafe.name"]')?.focus(); return; }
@@ -305,6 +339,7 @@ export function detail(el, id) {
   const series = [...(same.length > 1 ? [{ values: meanAxes(same, db.customNotes), cls: 'avg' }] : []), { values: cupAxes(t, db.customNotes), cls: 'cup' }];
   const notesByPhase = (t.notes || []).map((n) => ({ ...n, info: noteInfo(n.id, db.customNotes) }));
   const line = (label, intensity, words) => (intensity != null || words?.length ? `<li><span>${label}</span><b>${intensity != null ? `${intensity}/5` : ''}</b><em>${esc((words || []).join(', '))}</em></li>` : '');
+  const hasStructure = Object.values(t.intensity || {}).some((v) => v != null) || !!(t.acidityKind?.length || t.acidityFeel?.length || t.mouthfeel?.length || t.finishLength || t.finish?.length || t.strength != null);
   const scoreRows = CVA.map(([k, label]) => ({ label, a: t.scores?.[k] }));
   const rs = restInfo(t);
 
@@ -326,7 +361,7 @@ export function detail(el, id) {
       <div class="actions-row"><a class="btn" href="#/taste/${t.id}/share">Share as image</a></div></div>` : ''}
     ${readout([ey != null ? [`${ey.toFixed(1)}%`, 'extraction'] : null, t.brew?.tds ? [`${trim0(t.brew.tds, 2)}%`, 'TDS'] : null, t.brew?.time ? [mmss(t.brew.time), 'brew time'] : null], 'small')}
     ${notesByPhase.length ? `<h2>Flavour</h2><ul class="tasted">${notesByPhase.sort((a, b) => (b.intensity || 2) - (a.intensity || 2)).map((n) => `<li>${famIcon(n.info.cat)}<b>${esc(n.info.label)}</b><span class="pips" role="img" aria-label="${INT_LABELS[(n.intensity || 2) - 1]}">${[1, 2, 3].map((k) => `<i class="${k <= (n.intensity || 2) ? 'on' : ''}"></i>`).join('')}</span><span class="muted">${esc((n.phases || []).join(', '))}</span></li>`).join('')}</ul>` : ''}
-    <h2>Structure</h2>
+    ${hasStructure ? '<h2>Structure</h2>' : ''}
     <ul class="struct-sum">
       ${line('Acidity', t.intensity?.acidity, [...(t.acidityKind || []), ...(t.acidityFeel || [])])}
       ${line('Sweetness', t.intensity?.sweetness, [])}
@@ -336,6 +371,7 @@ export function detail(el, id) {
       ${t.extraction != null ? `<li><span>Extraction</span><b></b><em>${EXT_LABELS[t.extraction + 2]}</em></li>` : ''}
       ${t.strength != null ? `<li><span>Strength</span><b></b><em>${STR_LABELS[t.strength + 2]}</em></li>` : ''}
     </ul>
+    ${hasStructure || sc != null ? '' : `<p class="hint">This was a quick log. <a href="#/taste/${t.id}/edit">Add more detail</a> whenever you like.</p>`}
     ${sug.items.length ? `<section class="next"><h2>For the next brew</h2>${sug.why.length ? `<p class="hint">Because ${esc(sug.why.join(' and '))}.</p>` : ''}<ul>${sug.items.map((s) => `<li>${esc(s.text)}</li>`).join('')}</ul>${r && appl.length ? `<button type="button" class="btn primary" data-act="tweak">Make a variant of ${esc(r.name || r.method)} with ${appl.length === 1 ? 'this change' : 'these changes'}</button>` : ''}</section>`
       : !cafe && t.extraction === 0 && t.strength === 0 ? '<section class="next"><h2>For the next brew</h2><p>Balanced and the right strength. Keep this recipe.</p></section>' : ''}
     ${wa ? `<section class="next"><h2>${sug.items.length ? 'Or change the water' : 'Try changing the water'}</h2><ul>${wa.items.map((s) => `<li>${esc(s)}</li>`).join('')}</ul><p class="hint">${esc(wa.hint)}</p>${wa.water ? `<button type="button" class="btn${appl.length ? '' : ' primary'}" data-act="water">${r ? `Make ${esc(wa.water.name)} and a variant of ${esc(r.name || r.method)} that uses it` : `Make ${esc(wa.water.name)}`}</button>` : ''}</section>` : ''}

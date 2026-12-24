@@ -520,3 +520,28 @@ dialog.roast-timer::backdrop { background: var(--paper); }
 /* first brew */
 .empty.second { margin-top: 28px; }
 .empty.second p { font-size: 15px; }
+/* tasting form: quick or full. The same form, with only some of it shown */
+.form.quick .full-only, .form:not(.quick) .quick-only { display: none !important; }
+.mode { margin: 4px 0 0; }
+.mode .hint { margin: 8px 0 0; }
+.form.quick .sel-controls { display: none; }
+.form.quick .block > h2 { margin-top: 24px; }
+.same { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0 0 14px; }
+.same[hidden] { display: none; }
+#view .form.quick [data-live=quick] { margin: 10px 0 4px; }
+/* dial-in trail on a coffee's page */
+.chart .joined { fill: none; stroke: var(--series-1); stroke-width: 2; stroke-linejoin: round; opacity: 0.55; }
+.trail .row { align-items: flex-start; }
+.row-facts { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.chg { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.chg li { font-size: 14px; padding: 2px 9px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.chg li span, .chg li s, .chg .same { color: var(--ink-2); }
+.chg li b { font-weight: 600; }
+.chg .same { display: block; margin: 0; border-color: transparent; background: none; padding-left: 0; }
+.trail-score { display: flex; flex-direction: column; align-items: flex-end; }
+.trail-score .delta { font-size: 14px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.trail-score .delta.up { color: var(--ink); font-weight: 600; }
+.tag { font: 500 12px var(--font); padding: 1px 8px; border-radius: 999px; background: var(--cherry-soft); color: var(--ink); }
+.guide + .scale, .guide + .filters { margin-top: 18px; }
+/* French and Dutch titles run longer: let them wrap */
+html:not([lang=en]) .topbar h1 { white-space: normal; font-size: 27px; overflow-wrap: anywhere; }

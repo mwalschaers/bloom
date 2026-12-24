@@ -3,6 +3,8 @@
 // Extended layer: finer descriptors that tasters commonly reach for but the wheel lacks.
 // Each note entry is either 'Label' (extension) or ['Label', 1] (on the SCA wheel).
 
+import { tr } from './i18n.js';
+
 export const CATEGORIES = [
   { id: 'floral', label: 'Floral', color: 'var(--f-floral)', groups: [
     { label: 'Flowers', notes: [['Chamomile', 1], ['Rose', 1], ['Jasmine', 1], 'Orange blossom', 'Honeysuckle', 'Lavender', 'Hibiscus', 'Elderflower', 'Violet', 'Lilac', 'Geranium', 'Coffee blossom'] },
@@ -116,12 +118,15 @@ export function noteInfo(id, custom = []) {
   return { id, label: id, cat: 'other', group: '', sca: false };
 }
 
+// Search in the app's language as well as in English
 export function searchNotes(q, custom = [], scaOnly = false) {
-  const s = q.trim().toLowerCase();
+  const plain = (x) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const s = plain(q.trim());
   if (!s) return [];
+  const first = (n) => (plain(tr(n.label)).startsWith(s) || plain(n.label).startsWith(s) ? 0 : 1);
   const all = [...NOTES.values(), ...custom.map(customInfo)];
   return all
-    .filter((n) => (!scaOnly || n.sca || n.custom) && (n.label.toLowerCase().includes(s) || n.group.toLowerCase().includes(s)))
-    .sort((a, b) => (a.label.toLowerCase().startsWith(s) ? 0 : 1) - (b.label.toLowerCase().startsWith(s) ? 0 : 1) || a.label.localeCompare(b.label))
+    .filter((n) => (!scaOnly || n.sca || n.custom) && [n.label, tr(n.label), n.group, tr(n.group)].some((x) => plain(x).includes(s)))
+    .sort((a, b) => first(a) - first(b) || tr(a.label).localeCompare(tr(b.label)))
     .slice(0, 24);
 }

@@ -5,6 +5,7 @@ import { scatter, chartBlock, dataTable, overallClass, OVERALL_STEPS } from './c
 import { beanLabel, beanName, beanShort, recipeName, waterName, extractionYield, tastingScore, tastingOverall, restDays, waterFor, cupLabel, roastStats, roastForBean } from './model.js';
 import { fingerprintBlock, categoryBlock, profileBlock } from './analysis.js';
 import { toUnit, UNITS, MM } from './chem.js';
+import { yearGuide } from './year.js';
 
 const state = { cups: 'home', bean: '', period: 'all', x: 'ratio', y: 'score' };
 // Café cups weren't brewed by you, so by default Insights compares only your own brews
@@ -66,7 +67,7 @@ export function view(el) {
       xDomain: [Math.min(16, ...cc.map((p) => p.ey)), Math.max(24, ...cc.map((p) => p.ey))], yDomain: [Math.min(1.0, ...cc.map((p) => p.tds)), Math.max(1.5, ...cc.map((p) => p.tds))],
       legend: `<div class="legend ramp"><span>Overall</span>${OVERALL_STEPS.map(([l, q]) => `<span><i class="key q${q}"></i>${l}</span>`).join('')}<span><i class="key q0"></i>not scored</span></div>`,
     }).svg,
-    table: dataTable(['Date', 'Coffee', 'EY %', 'TDS %', 'Overall'], cc.map(({ t, ey, tds }) => [fmtDate(t.date), cupLabel(t), ey.toFixed(1), tds.toFixed(2), tastingOverall(t) ?? '–'])),
+    table: dataTable(['Tasted', 'Coffee', 'EY %', 'TDS %', 'Overall'], cc.map(({ t, ey, tds }) => [fmtDate(t.date), cupLabel(t), ey.toFixed(1), tds.toFixed(2), tastingOverall(t) ?? '–'])),
   }) : `<section class="chart-block"><div class="chart-head"><h2>Brewing control chart</h2></div><p class="chart-sub">Add a TDS reading and the drink weight to a tasting and it appears here, against the SCA target box.</p></section>`;
 
   // What moves your scores
@@ -83,7 +84,7 @@ export function view(el) {
       id: 'ins-movers', title: 'What moves your scores',
       sub: f ? `Across ${f.n} cups: correlation r = ${f.r.toFixed(2)}, and the fitted line changes ${yName.toLowerCase()} by ${f.b >= 0 ? '+' : ''}${trim0(f.b, 2)} per unit. With few cups this is a hint, not a law.` : 'Log a few more cups to fit a line.',
       chart: `<div class="filters">${select('x', state.x, xOptions().map(([k]) => [k, xLabel(k)]), { label: 'Horizontal axis' })}${select('y', state.y, Object.entries(YVARS).map(([k, v]) => [k, v[0]]), { label: 'Vertical axis' })}</div>${r.svg}`,
-      table: dataTable(['Date', 'Coffee', xLabel(state.x), yName], pts.map((p) => [fmtDate(p.t.date), cupLabel(p.t), trim0(p.x, 2), p.y])),
+      table: dataTable(['Tasted', 'Coffee', xLabel(state.x), yName], pts.map((p) => [fmtDate(p.t.date), cupLabel(p.t), trim0(p.x, 2), p.y])),
     });
   } else {
     movers = `<section class="chart-block"><div class="chart-head"><h2>What moves your scores</h2></div><div class="filters">${select('x', state.x, xOptions().map(([k]) => [k, xLabel(k)]), { label: 'Horizontal axis' })}${select('y', state.y, Object.entries(YVARS).map(([k, v]) => [k, v[0]]), { label: 'Vertical axis' })}</div><p class="chart-sub">Fewer than two cups have both values. Score more cups, or pick another variable.</p></section>`;
@@ -99,6 +100,7 @@ export function view(el) {
 
   el.innerHTML = `${topbar('Insights')}
   <div class="pad">
+    ${yearGuide()}
     ${filters}
     ${readout([[ts.length, ts.length === 1 ? 'cup' : 'cups'], scores.length ? [(scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1), 'average score'] : null, eys.length ? [`${(eys.reduce((a, b) => a + b, 0) / eys.length).toFixed(1)}%`, 'average extraction'] : null])}
     ${ts.length ? `${control}${movers}

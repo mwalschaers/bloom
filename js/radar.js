@@ -2,6 +2,7 @@
 // The ring (glyphs.js) shows the mix of families; this shows their strength, and can lay one profile over another.
 import { noteInfo } from './lexicon.js';
 import { esc } from './ui.js';
+import { tr } from './i18n.js';
 
 // Flavour-wheel order, so related flavours sit next to each other. Fruit is split where specialty coffee lives.
 export const AXES = [
@@ -65,6 +66,6 @@ export function flavourRadar(series, { max = RADAR.max, base = RADAR.base, cente
     const anchor = Math.abs(c) < 0.2 ? 'middle' : c > 0 ? 'start' : 'end';
     return `<text class="rd-label${main[k] > 0 ? ' on' : ''}" x="${f(x)}" y="${f(y)}" text-anchor="${anchor}">${esc(label)}</text>`;
   }).join('');
-  const said = AXES.filter(([k]) => main[k] > 0).map(([k, l]) => `${l} ${Math.round(main[k] * 10) / 10}`).join(', ');
+  const said = AXES.filter(([k]) => main[k] > 0).map(([k, l]) => `${tr(l)} ${Math.round(main[k] * 10) / 10}`).join(', ');
   return `<svg class="radar" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(`${center ? `${center.value} ${center.label || ''}. ` : ''}Flavour profile, 0 to ${max}: ${said || 'no flavour notes'}`)}">${s}</svg>`;
 }

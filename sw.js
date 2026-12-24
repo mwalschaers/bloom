@@ -2,12 +2,12 @@
 // The fonts are part of the app; extended-Latin font files are cached the first time a page needs them.
 // The text reader for "Fill from the bag" (vendor/tesseract, about 7 MB) is fetched only when someone
 // scans a label, and kept in a cache of its own that app updates leave alone: bump OCR_CACHE when it changes.
-const VERSION = 'considra-1.24.0';
+const VERSION = 'considra-1.25.0';
 const OCR_CACHE = 'considra-ocr-7.0.0';
 const FILES = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/ui.js', './js/store.js', './js/model.js', './js/lexicon.js', './js/chem.js', './js/charts.js',
-  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js', './js/glyphs.js', './js/research.js', './js/emblem.js', './js/radar.js', './js/share.js', './js/backup.js', './js/link.js', './js/qr.js', './js/tap.js', './js/bagtext.js', './js/bagimage.js', './js/bagscan.js', './js/roast.js',
+  './js/analysis.js', './js/brew.js', './js/water.js', './js/beans.js', './js/taste.js', './js/insights.js', './js/settings.js', './js/examples.js', './js/catalog.js', './js/glyphs.js', './js/research.js', './js/emblem.js', './js/radar.js', './js/share.js', './js/backup.js', './js/link.js', './js/qr.js', './js/tap.js', './js/bagtext.js', './js/bagimage.js', './js/bagscan.js', './js/roast.js', './js/i18n.js', './js/trail.js', './js/year.js', './js/lang/fr.js', './js/lang/nl.js',
   './fonts/barlow-latin-400-normal.woff2', './fonts/barlow-latin-500-normal.woff2', './fonts/barlow-latin-600-normal.woff2',
   './fonts/barlow-condensed-latin-500-normal.woff2', './fonts/barlow-condensed-latin-600-normal.woff2',
 ];

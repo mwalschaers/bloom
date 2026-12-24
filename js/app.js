@@ -14,6 +14,9 @@ import { masthead } from './emblem.js';
 import * as backup from './backup.js';
 import * as roast from './roast.js';
 import { db, onChange } from './store.js';
+import { initLang, translatePage, watchPage } from './i18n.js';
+import { ownWords } from './model.js';
+import * as year from './year.js';
 
 const ID = '([\\w-]+)';
 const routes = [
@@ -46,6 +49,7 @@ const routes = [
   [new RegExp(`^/roasts/${ID}$`), (el, m) => roast.detail(el, m[1]), 'roasts'],
   [new RegExp(`^/roasts/${ID}/edit$`), (el, m) => roast.edit(el, m[1]), 'roasts'],
   [/^\/insights$/, (el) => insights.view(el), 'insights', true],
+  [/^\/insights\/year$/, (el, m, q) => year.screen(el, q), 'insights'],
   [/^\/settings$/, (el) => settings.view(el), 'settings'],
   [/^\/privacy$/, (el) => settings.privacy(el), 'settings'],
 ];
@@ -72,6 +76,7 @@ function render({ keepScroll = false } = {}) {
   head.style.display = fullscreen ? 'none' : 'flex';
   cleanup = fn(el, path.match(re), qs());
   if (top) addGear(el);
+  translatePage(el);
   document.querySelectorAll('#tabs a').forEach((a) => { if (a.dataset.tab === tab) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const title = el.querySelector('h1')?.textContent;
   document.title = title ? `${title} – Considra` : 'Considra';
@@ -102,6 +107,10 @@ document.addEventListener('click', (e) => {
 window.bloomHasExamples = hasExamples;
 
 installTooltip();
+// the language file, when it isn't English, has to be there before the first screen is drawn
+await initLang(db.settings.lang, ownWords);
+translatePage();
+watchPage();
 render();
 
 // Automatic backup or a reminder, when the app opens and when it comes back to the front

@@ -1,13 +1,14 @@
 // Settings: backups, install help, your own descriptors.
 import { db, importJSON, remove, upsert, isMemoryOnly, requestPersistence, setSetting } from './store.js';
-import { esc, topbar, toast, hooks, scale } from './ui.js';
+import { esc, topbar, toast, hooks, scale, select } from './ui.js';
 import { CAT, CATEGORIES, groupOf } from './lexicon.js';
 import { famIcon } from './glyphs.js';
 import { researchRecords, researchSummary, toJSON, toCSV } from './research.js';
 import { emblem } from './emblem.js';
+import { LANGS, tr } from './i18n.js';
 import { canWriteFile, EVERY, state as backupState, setEvery, ago, chooseFile, forgetFile, hasFile, writeNow, exportBackup, saveFile } from './backup.js';
 
-export const VERSION = '1.24.0';
+export const VERSION = '1.25.0';
 
 export function view(el) {
   const counts = [['coffees', db.beans.length], ['recipes', db.recipes.length], ['waters', db.waters.length], ['tastings', db.tastings.length], ...(db.roasts?.length ? [['roasts', db.roasts.length]] : [])];
@@ -15,6 +16,10 @@ export function view(el) {
   el.innerHTML = `${topbar('Settings', { back: '#/taste' })}
   <div class="pad">
     ${isMemoryOnly() ? '<p class="warn">This browser is not letting the app save. Your changes will be lost when you close it. Install the app, or export a backup now.</p>' : ''}
+    <h2>Language</h2>
+    <div class="field" translate="no">${select('lang', db.settings.lang || '', LANGS.map(([v, l]) => [v, v ? l : tr('Same as the phone')]), { label: tr('Language') })}</div>
+    <p class="hint">Names and notes you type stay as you wrote them. Cities’ tap-water notes are in English only.</p>
+
     <h2>Your data</h2>
     <p>Everything is stored on this phone only: ${counts.map(([k, n]) => `${n} ${k}`).join(', ')}. Keep a backup, and take it with you when you change phones.</p>
     <div class="actions-row"><button type="button" class="btn primary" data-act="export">Export backup</button><button type="button" class="btn" data-act="import">Import backup</button></div>
@@ -81,6 +86,7 @@ export function view(el) {
   requestPersistence().then((ok) => { const p = el.querySelector('[data-live=persist]'); if (p) p.textContent = ok ? 'The browser has agreed to keep this data even when the phone is short of space.' : 'Tip: installing the app makes it much less likely that the browser clears its data.'; });
   const file = el.querySelector('[data-file]');
   el.addEventListener('change', (e) => {
+    if (e.target.dataset.bind === 'lang') { setSetting('lang', e.target.value); location.reload(); return; }
     const nid = e.target.dataset.noteGroup;
     if (nid) {
       const n = db.customNotes.find((x) => x.id === nid); if (!n) return;

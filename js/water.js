@@ -4,6 +4,7 @@ import { esc, num, trim0, field, input, select, textarea, topbar, readout, empty
 import { SALTS, IONS, ION_LABEL, UNITS, TARGETS, compose, toUnit, fromUnit, concMgPerMl, concPerMlPerL, ionsFromHardness, MM, gh as ghOf, kh as khOf } from './chem.js';
 import { scatter, dataTable } from './charts.js';
 import { notFound } from './brew.js';
+import { tr } from './i18n.js';
 import { BOTTLED, bottled, TAP, tapWater, baseWaterName } from './catalog.js';
 import { shareLink } from './link.js';
 
@@ -283,10 +284,11 @@ export function edit(el, id) {
 
   // cities matching what's typed: name, country or another name for the city, ignoring accents and case;
   // cities whose own name matches come first, so "paris" finds Paris before a suburb with "Pariset" in it
+  let autoName = ''; // the name filled in for a city, replaced when another city is picked
   const fold = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const cityRank = (t, f) => {
     const n = fold(t.name);
-    if (n.startsWith(f)) return 0;
+    if (n.startsWith(f) || fold(tr(t.name)).startsWith(f)) return 0;
     if (n.includes(f)) return 1;
     if ((t.aliases || []).some((a) => fold(a).startsWith(f))) return 2;
     return 3;
@@ -295,7 +297,7 @@ export function edit(el, id) {
     const ul = el.querySelector('[data-live=city-results]');
     if (!ul) return;
     const f = fold(q).trim();
-    const hits = TAP.filter((t) => !f || [t.name, t.country, ...(t.aliases || [])].some((n) => fold(n).includes(f)))
+    const hits = TAP.filter((t) => !f || [t.name, t.country, tr(t.name), tr(t.country), ...(t.aliases || [])].some((n) => fold(n).includes(f)))
       .map((t, i) => [f ? cityRank(t, f) : 0, i, t]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
     const shown = hits.slice(0, 12);
     ul.innerHTML = shown.map((t) => `<li><button type="button" class="city-pick" data-act="pick-city" data-id="${esc(t.id)}"><span>${esc(t.name)}</span><span class="muted">${esc(t.country)}</span></button></li>`).join('')
@@ -418,7 +420,7 @@ export function edit(el, id) {
         const br = bottled(v.slice(6));
         Object.assign(d.base, { kind: 'label', brand: br.id, ions: { ...br.ions } });
         delete d.base.tap;
-        if (!d.name) { d.name = `${br.name} based`; el.querySelector('[data-bind=name]').value = d.name; }
+        if (!d.name) { d.name = tr(`${br.name} based`); el.querySelector('[data-bind=name]').value = d.name; }
       } else if (v === 'tap') {
         // pick the city next, in the search below
         if (!(d.base.kind === 'label' && d.base.tap != null)) Object.assign(d.base, { kind: 'label', tap: '', ions: {} });
@@ -488,7 +490,7 @@ export function edit(el, id) {
       Object.assign(d.base, { kind: 'label', tap: tp.id, ions: sameCity ? d.base.ions : { ...tp.ions } });
       delete d.base.brand;
       if (!sameCity) d.base.fraction = cityShare(tp);
-      if (!d.name || / tap water based$/.test(d.name)) { d.name = `${tp.name} tap water based`; el.querySelector('[data-bind=name]').value = d.name; }
+      if (!d.name || d.name === autoName || / tap water based$/.test(d.name)) { d.name = autoName = tr(`${tp.name} tap water based`); el.querySelector('[data-bind=name]').value = d.name; }
       renderBase(); renderResult();
       el.querySelector('[data-act=change-city]')?.focus();
     }

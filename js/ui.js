@@ -1,10 +1,13 @@
 // Small UI helpers shared by all screens.
+import { lang, locale } from './i18n.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export function num(v, d = 0) {
   if (v == null || v === '' || !isFinite(v)) return '–';
-  return Number(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+  // decimals keep the point in every language, as in the fields you type in; "1,000" would read as 1.0 in French and Dutch
+  const s = Number(v).toLocaleString('en-GB', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return lang === 'en' ? s : s.replace(/,/g, '\u00a0');
 }
 export const trim0 = (v, d = 1) => (v == null || !isFinite(v) ? '–' : String(+Number(v).toFixed(d)));
 
@@ -36,7 +39,7 @@ export function fmtDate(iso, withTime = false) {
   const opts = { day: 'numeric', month: 'short' };
   if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
   if (withTime) { opts.hour = '2-digit'; opts.minute = '2-digit'; }
-  return d.toLocaleString('en-GB', opts);
+  return d.toLocaleString(locale(), opts);
 }
 export function daysBetween(a, b) {
   if (!a || !b) return null;
@@ -81,7 +84,7 @@ export function scale(bind, value, options, { labels = null, cls = '', required 
 }
 
 export function topbar(title, { back = '', actions = '' } = {}) {
-  return `<header class="topbar">${back ? `<a class="back" href="${back}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : ''}<h1>${esc(title)}</h1><div class="top-actions">${actions}</div></header>`;
+  return `<header class="topbar">${back ? `<a class="back" href="${back}" aria-label="Back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a>` : ''}<h1>${esc(title)}</h1><div class="top-actions" data-ctx="top">${actions}</div></header>`;
 }
 
 export function readout(items, cls = '') {

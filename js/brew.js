@@ -4,6 +4,7 @@ import { esc, num, trim0, mmss, field, input, select, textarea, topbar, readout,
 import { pourChart } from './charts.js';
 import { METHODS, newRecipe, recipeWater, beanName, beanShort, waterName, recipeDiff, tastingsFor, tastingScore, tastingOverall, variantOf } from './model.js';
 import { shareLink } from './link.js';
+import { tr } from './i18n.js';
 
 const ratioTxt = (r) => (r ? `1:${trim0(r, 2)}` : '–');
 
@@ -24,7 +25,7 @@ export function list(el) {
 
 // ---------------- A first brew, before anything is set up ----------------
 // The recipe lives only on these screens until you choose to keep it.
-const starter = () => ({ ...newRecipe(), name: 'First V60', grind: 'Medium-fine' });
+const starter = () => ({ ...newRecipe(), name: tr('First V60'), grind: tr('Medium-fine') });
 let kept = ''; // the recipe saved from this try, so going back and choosing again doesn't make a second one
 
 export function tryBrew(el) {
@@ -110,7 +111,7 @@ export function detail(el, id) {
     </dl>
     ${r.notes ? `<p class="notes">${esc(r.notes)}</p>` : ''}
     ${parent ? `<h2>Changes from <a href="#/brew/${parent.id}">${esc(parent.name || parent.method)}</a></h2>${diffList(recipeDiff(parent, r))}` : ''}
-    ${kids.length ? `<h2>Variants</h2><ul class="rows compact">${kids.map((k) => `<li><a class="row" href="#/brew/${k.id}"><div class="row-main"><span class="row-title">${esc(k.name)}</span><span class="row-sub">${esc(recipeDiff(r, k).map((d) => `${d[0]} ${d[2]}`).join(', ') || 'no changes yet')}</span></div></a></li>`).join('')}</ul>` : ''}
+    ${kids.length ? `<h2>Variants</h2><ul class="rows compact">${kids.map((k) => `<li><a class="row" href="#/brew/${k.id}"><div class="row-main"><span class="row-title">${esc(k.name)}</span><span class="row-sub">${esc(recipeDiff(r, k).map((d) => `${tr(d[0])} ${tr(d[2])}`).join(', ') || 'no changes yet')}</span></div></a></li>`).join('')}</ul>` : ''}
     ${ts.length ? `<h2>Tastings</h2><ul class="rows compact">${ts.map((t) => `<li><a class="row" href="#/taste/${t.id}"><div class="row-main"><span class="row-title">${esc(fmtDate(t.date))}</span><span class="row-sub">${esc(beanName(t.beanId) || '')}</span></div><div class="row-side score">${tastingScore(t) ?? (tastingOverall(t) ? `${tastingOverall(t)}/9` : '')}</div></a></li>`).join('')}</ul>` : ''}
     <div class="actions-row end"><button type="button" class="btn" data-act="share-link">Share recipe</button><button type="button" class="btn" data-act="variant">Make a variant</button><button type="button" class="btn danger" data-act="delete">Delete</button></div>
   </div>`;
@@ -251,7 +252,7 @@ function runTimer(el, r, { back, finish }) {
     <div class="t-next" data-live="next"></div>
     <div class="t-bar"><span data-live="bar"></span>${pours.map((p) => `<i style="left:${(100 * p.t) / end}%"></i>`).join('')}</div>
     <ol class="ladder">${pours.map((p, i) => `<li data-i="${i}"><span class="l-time">${mmss(p.t)}</span><span class="l-to">${num(p.to)} g</span><span class="l-note">${esc(p.note || '')}</span></li>`).join('')}<li data-i="${pours.length}"><span class="l-time">${mmss(r.targetTime || end)}</span><span class="l-to">Done</span><span class="l-note">${W ? `${num(W)} g total` : ''}</span></li></ol>
-    <div class="t-controls"><button type="button" class="btn" data-act="reset">Reset</button><button type="button" class="btn primary huge" data-act="toggle">Start</button><button type="button" class="btn" data-act="finish">Finish</button></div>
+    <div class="t-controls" data-ctx="timer"><button type="button" class="btn" data-act="reset">Reset</button><button type="button" class="btn primary huge" data-act="toggle">Start</button><button type="button" class="btn" data-act="finish">Finish</button></div>
     <p class="hint center">The phone buzzes at each pour and the screen stays on while the timer runs.</p>
   </div>`;
   const $ = (k) => el.querySelector(`[data-live=${k}]`);

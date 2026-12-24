@@ -1,6 +1,7 @@
 // Share links: a brew or water recipe packed into the part of a link after #, which browsers never send to a server.
 // Opening such a link shows the recipe and saves it only when the person asks. Everything in a link is untrusted:
 // each field is checked and cut to size before it is shown or saved.
+import { tr } from './i18n.js';
 import { db, upsert } from './store.js';
 import { esc, num, trim0, topbar, toast, go } from './ui.js';
 import { METHODS, recipeWater } from './model.js';
@@ -191,7 +192,7 @@ export async function shareLink(item, kind) {
   let url;
   try { url = await linkFor({ recipe, water }); } catch { toast('The link could not be made'); return; }
   const name = item.name || (kind === 'water' ? 'Water' : item.method) || 'Recipe';
-  const text = kind === 'water' ? `My water recipe "${name}" in Considra:` : `My brew recipe "${name}" in Considra${water ? ', with its water' : ''}:`;
+  const text = kind === 'water' ? tr(`My water recipe "${name}" in Considra:`) : tr(`My brew recipe "${name}" in Considra${water ? ', with its water' : ''}:`);
   let qr = '';
   if (url.length <= QR_MAX) { try { qr = qrSvg(url, { label: `QR code with the link to ${name}`, dark: '#1f1712' }); } catch { qr = ''; } }
   document.querySelector('dialog.sheet')?.remove();

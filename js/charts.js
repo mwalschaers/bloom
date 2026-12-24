@@ -47,8 +47,8 @@ export function pourChart(pours, { w = 120, h = 34, total = null, end = null, ax
 }
 
 // Scatter with optional reference zone and least-squares line.
-// points: [{x, y, tip, cls?, color?, label?}]
-export function scatter({ points, xLabel, yLabel, xDomain, yDomain, zone, trend = false, w = 360, h = 260, legend = '' }) {
+// points: [{x, y, tip, cls?, color?, label?}]; line joins them in the order given
+export function scatter({ points, xLabel, yLabel, xDomain, yDomain, zone, trend = false, line = false, w = 360, h = 260, legend = '' }) {
   const pts = points.filter((p) => Number.isFinite(p.x) && Number.isFinite(p.y));
   const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
   let [x0, x1] = xDomain || [Math.min(...xs), Math.max(...xs)];
@@ -76,6 +76,7 @@ export function scatter({ points, xLabel, yLabel, xDomain, yDomain, zone, trend 
   }
   s += `<text class="axis-title" x="${(pad.l + w - pad.r) / 2}" y="${h - 4}" text-anchor="middle">${esc(xLabel)}</text>`;
   s += `<text class="axis-title" x="12" y="${(pad.t + h - pad.b) / 2}" text-anchor="middle" transform="rotate(-90 12 ${(pad.t + h - pad.b) / 2})">${esc(yLabel)}</text>`;
+  if (line && pts.length > 1) s += `<polyline class="joined" points="${pts.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ')}"/>`;
   s += pts.map((p) => `<g class="dot ${p.cls || ''}" tabindex="0" role="img" aria-label="${esc(p.tip || '')}" data-tip="${esc(p.tip || '')}"><circle class="hit" cx="${X(p.x)}" cy="${Y(p.y)}" r="12"/><circle class="mark" cx="${X(p.x)}" cy="${Y(p.y)}" r="5" ${p.color ? `style="fill:${p.color}"` : ''}/>${p.label ? (X(p.x) > w * 0.55 ? `<text class="dot-label" x="${X(p.x) - 9}" y="${Y(p.y) - 8}" text-anchor="end">${esc(p.label)}</text>` : `<text class="dot-label" x="${X(p.x) + 9}" y="${Y(p.y) - 8}">${esc(p.label)}</text>`) : ''}</g>`).join('');
   return { svg: `<svg class="chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${esc(`${yLabel} against ${xLabel}`)}">${s}</svg>${legend}`, fit };
 }
